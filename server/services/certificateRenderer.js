@@ -47,6 +47,54 @@ const TEMPLATE_STYLES = {
     fontFamily: "'Inter', sans-serif",
     ornament: 'workshop',
   },
+  emerald: {
+    bg: '#F0FDF4',
+    borderColor: '#059669',
+    accent: '#059669',
+    titleColor: '#064E3B',
+    fontFamily: "'Georgia', serif",
+    ornament: 'gold',
+  },
+  royal: {
+    bg: '#F8FAFC',
+    borderColor: '#1D4ED8',
+    accent: '#1D4ED8',
+    titleColor: '#1E3A8A',
+    fontFamily: "'Playfair Display', Georgia, serif",
+    ornament: 'academic',
+  },
+  burgundy: {
+    bg: '#FFF1F2',
+    borderColor: '#9F1239',
+    accent: '#9F1239',
+    titleColor: '#4C0519',
+    fontFamily: "'Playfair Display', Georgia, serif",
+    ornament: 'gold',
+  },
+  midnight: {
+    bg: '#0F172A',
+    borderColor: '#E2E8F0',
+    accent: '#E2E8F0',
+    titleColor: '#F8FAFC',
+    fontFamily: "'Inter', sans-serif",
+    ornament: 'modern',
+  },
+  violet: {
+    bg: '#F5F3FF',
+    borderColor: '#7C3AED',
+    accent: '#7C3AED',
+    titleColor: '#4C1D95',
+    fontFamily: "'Georgia', serif",
+    ornament: 'academic',
+  },
+  teal: {
+    bg: '#F0FDFA',
+    borderColor: '#0D9488',
+    accent: '#0D9488',
+    titleColor: '#134E4A',
+    fontFamily: "'Helvetica Neue', sans-serif",
+    ornament: 'workshop',
+  },
 };
 
 const escapeHtml = (str) =>
@@ -130,10 +178,10 @@ export const renderCertificateHTML = (design, studentName = 'STUDENT NAME') => {
     .org { font-size: 14px; letter-spacing: 3px; text-transform: uppercase; color: ${secondaryColor}; margin-bottom: 16px; opacity: 0.8; }
     .title { font-size: 42px; font-weight: 700; color: ${secondaryColor}; text-align: center; margin: 12px 0; letter-spacing: 1px; }
     .subtitle { font-size: 20px; color: ${primaryColor}; text-align: center; margin-bottom: 24px; font-weight: 600; }
-    .desc { font-size: 16px; color: #555; text-align: center; margin: 20px 0 8px; font-style: italic; }
+    .desc { font-size: 16px; color: ${styles.bg === '#0F172A' ? '#CBD5E1' : '#555'}; text-align: center; margin: 20px 0 8px; font-style: italic; }
     .student-name { font-size: 48px; font-weight: 700; color: ${primaryColor}; text-align: center; margin: 16px 0; border-bottom: 2px solid ${primaryColor}; padding-bottom: 8px; min-width: 400px; }
     .event { font-size: 18px; color: ${secondaryColor}; text-align: center; margin: 16px 0; }
-    .date { font-size: 14px; color: #666; margin-top: 24px; }
+    .date { font-size: 14px; color: ${styles.bg === '#0F172A' ? '#94A3B8' : '#666'}; margin-top: 24px; }
     .footer { display: flex; justify-content: space-between; width: 100%; margin-top: 40px; padding: 0 40px; }
     .signature { text-align: center; }
     .sig-line { width: 200px; border-top: 1px solid ${secondaryColor}; margin-bottom: 8px; }

@@ -25,7 +25,7 @@ const DESIGN_SCHEMA = {
     signatureText: { type: 'string' },
     template: {
       type: 'string',
-      enum: ['classic-gold', 'modern-orange', 'professional-black', 'academic', 'minimal', 'workshop'],
+      enum: ['classic-gold', 'modern-orange', 'professional-black', 'academic', 'minimal', 'workshop', 'emerald', 'royal', 'burgundy', 'midnight', 'violet', 'teal'],
     },
   },
   required: ['title', 'subtitle', 'description', 'primaryColor', 'secondaryColor', 'template'],
@@ -130,14 +130,14 @@ const DESIGN_INSTRUCTION = `You are a certificate design assistant. Return ONLY 
   "eventName": "string",
   "issuerName": "string",
   "signatureText": "string",
-  "template": "one of: classic-gold, modern-orange, professional-black, academic, minimal, workshop"
+  "template": "one of: classic-gold, modern-orange, professional-black, academic, minimal, workshop, emerald, royal, burgundy, midnight, violet, teal"
 }
 Do not include markdown, explanations, or HTML. Only JSON.`;
 
 export const generateCertificateDesign = async (userPrompt) => {
   const design = await callAI(userPrompt, DESIGN_INSTRUCTION, DESIGN_SCHEMA);
 
-  const validTemplates = ['classic-gold', 'modern-orange', 'professional-black', 'academic', 'minimal', 'workshop'];
+  const validTemplates = ['classic-gold', 'modern-orange', 'professional-black', 'academic', 'minimal', 'workshop', 'emerald', 'royal', 'burgundy', 'midnight', 'violet', 'teal'];
   if (!validTemplates.includes(design.template)) {
     design.template = 'modern-orange';
   }

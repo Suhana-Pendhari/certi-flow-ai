@@ -28,33 +28,33 @@ export default function Home() {
     <div className="min-h-screen">
       {/* Navbar */}
       <nav className="fixed top-0 w-full z-50 bg-white/80 backdrop-blur-lg border-b border-gray-100">
-        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-          <Logo />
-          <div className="flex items-center gap-4">
-            <Link to="/login" className="text-sm font-medium text-dark hover:text-orange transition-colors">Login</Link>
-            <Link to="/register" className="btn-primary text-sm py-2.5 px-5">Get Started</Link>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-2">
+          <Logo size="sm" />
+          <div className="flex items-center gap-2 sm:gap-4 shrink-0">
+            <Link to="/login" className="text-sm font-medium text-dark hover:text-orange transition-colors px-1">Login</Link>
+            <Link to="/register" className="btn-primary text-xs sm:text-sm py-2 px-3 sm:py-2.5 sm:px-5">Get Started</Link>
           </div>
         </div>
       </nav>
 
       {/* Hero */}
-      <section className="pt-32 pb-20 px-6 bg-gradient-to-b from-white to-light overflow-hidden">
-        <div className="max-w-7xl mx-auto grid lg:grid-cols-2 gap-12 items-center">
-          <motion.div initial={{ opacity: 0, x: -40 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.7 }}>
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-orange/10 text-orange text-sm font-medium mb-6">
-              <Sparkles size={16} /> AI-Powered Certificate Platform
+      <section className="pt-24 pb-16 px-4 sm:px-6 sm:pt-32 sm:pb-20 bg-gradient-to-b from-white to-light overflow-hidden">
+        <div className="max-w-7xl mx-auto grid lg:grid-cols-2 gap-8 sm:gap-12 items-center">
+          <motion.div initial={{ opacity: 0, x: -40 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.7 }} className="min-w-0">
+            <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-full bg-orange/10 text-orange text-xs sm:text-sm font-medium mb-6">
+              <Sparkles size={16} className="shrink-0" /> AI-Powered Certificate Platform
             </div>
-            <h1 className="text-5xl lg:text-6xl font-display font-bold text-dark leading-tight mb-4">
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-display font-bold text-dark leading-tight mb-4 break-words">
               Create. <span className="text-orange">Personalize.</span> Deliver.
             </h1>
-            <p className="text-lg text-gray-600 mb-8 max-w-lg leading-relaxed">
+            <p className="text-sm sm:text-lg text-gray-600 mb-8 max-w-lg leading-relaxed">
               CertiFlow AI helps organizations create professional certificates, personalize them for hundreds of students, and distribute them automatically by email.
             </p>
-            <div className="flex flex-wrap gap-4">
-              <Link to="/register" className="btn-primary">
+            <div className="flex flex-col sm:flex-row flex-wrap gap-3 sm:gap-4">
+              <Link to="/register" className="btn-primary w-full sm:w-auto">
                 Get Started <ArrowRight size={18} />
               </Link>
-              <Link to="/login" className="btn-secondary">Login</Link>
+              <Link to="/login" className="btn-secondary w-full sm:w-auto">Login</Link>
             </div>
           </motion.div>
 
@@ -62,10 +62,10 @@ export default function Home() {
             initial={{ opacity: 0, x: 40 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.7, delay: 0.2 }}
-            className="relative"
+            className="relative min-w-0 w-full"
           >
-            <div className="absolute -inset-4 bg-gradient-to-r from-orange/20 to-orange/5 rounded-3xl blur-2xl" />
-            <div className="relative bg-white rounded-2xl p-6 shadow-2xl border border-gray-100">
+            <div className="absolute -inset-4 bg-gradient-to-r from-orange/20 to-orange/5 rounded-3xl blur-2xl hidden sm:block" />
+            <div className="relative bg-white rounded-2xl p-3 sm:p-6 shadow-2xl border border-gray-100 overflow-hidden">
               <CertificatePreview design={demoDesign} studentName="STUDENT NAME" />
             </div>
           </motion.div>
@@ -73,13 +73,13 @@ export default function Home() {
       </section>
 
       {/* How It Works */}
-      <section className="py-20 px-6 bg-dark text-white">
+      <section className="py-14 sm:py-20 px-4 sm:px-6 bg-dark text-white">
         <div className="max-w-7xl mx-auto">
           <motion.div {...fadeUp} className="text-center mb-16">
-            <h2 className="text-3xl lg:text-4xl font-display font-bold mb-4">How It Works</h2>
+            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-display font-bold mb-4">How It Works</h2>
             <p className="text-gray-400 max-w-2xl mx-auto">Three simple steps to create and deliver certificates at scale</p>
           </motion.div>
-          <div className="grid md:grid-cols-3 gap-8">
+          <div className="grid md:grid-cols-3 gap-6 sm:gap-8">
             {[
               { icon: Palette, title: 'Design', desc: 'Choose a template or use AI to create your certificate design with live preview.' },
               { icon: Upload, title: 'Upload & Generate', desc: 'Upload a CSV/Excel file with student names and generate personalized certificates.' },
@@ -104,15 +104,15 @@ export default function Home() {
       </section>
 
       {/* Features */}
-      <section className="py-20 px-6">
+      <section className="py-14 sm:py-20 px-4 sm:px-6">
         <div className="max-w-7xl mx-auto">
           <motion.div {...fadeUp} className="text-center mb-16">
-            <h2 className="text-3xl lg:text-4xl font-display font-bold text-dark mb-4">Powerful Features</h2>
+            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-display font-bold text-dark mb-4">Powerful Features</h2>
             <p className="text-gray-600 max-w-2xl mx-auto">Everything you need for professional certificate management</p>
           </motion.div>
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[
-              { icon: Award, title: '6 Premium Templates', desc: 'Beautiful, print-ready certificate templates for every occasion.' },
+              { icon: Award, title: '12 Premium Themes', desc: 'Beautiful, print-ready certificate themes for every occasion.' },
               { icon: Sparkles, title: 'AI Design Assistant', desc: 'Describe your certificate and let AI populate the design fields.' },
               { icon: Zap, title: 'Bulk Generation', desc: 'Generate hundreds of personalized certificates in seconds.' },
               { icon: Upload, title: 'CSV/Excel Import', desc: 'Upload student data with automatic column detection and validation.' },
@@ -137,7 +137,7 @@ export default function Home() {
       </section>
 
       {/* AI Section */}
-      <section className="py-20 px-6 bg-gradient-to-r from-orange/5 to-orange/10">
+      <section className="py-14 sm:py-20 px-4 sm:px-6 bg-gradient-to-r from-orange/5 to-orange/10">
         <div className="max-w-7xl mx-auto grid lg:grid-cols-2 gap-12 items-center">
           <motion.div {...fadeUp}>
             <h2 className="text-3xl font-display font-bold text-dark mb-4">AI-Powered Design</h2>
@@ -168,7 +168,7 @@ export default function Home() {
       </section>
 
       {/* Bulk Generation */}
-      <section className="py-20 px-6">
+      <section className="py-14 sm:py-20 px-4 sm:px-6">
         <div className="max-w-7xl mx-auto grid lg:grid-cols-2 gap-12 items-center">
           <motion.div {...fadeUp} className="order-2 lg:order-1 card p-6">
             <div className="space-y-3 font-mono text-sm">
@@ -195,7 +195,7 @@ export default function Home() {
       </section>
 
       {/* Email Distribution */}
-      <section className="py-20 px-6 bg-dark text-white">
+      <section className="py-14 sm:py-20 px-4 sm:px-6 bg-dark text-white">
         <div className="max-w-7xl mx-auto grid lg:grid-cols-2 gap-12 items-center">
           <motion.div {...fadeUp}>
             <h2 className="text-3xl font-display font-bold mb-4">Automated Email Delivery</h2>
@@ -228,9 +228,9 @@ export default function Home() {
       </section>
 
       {/* CTA */}
-      <section className="py-20 px-6 bg-gradient-to-br from-orange to-orange-600">
+      <section className="py-14 sm:py-20 px-4 sm:px-6 bg-gradient-to-br from-orange to-orange-600">
         <motion.div {...fadeUp} className="max-w-3xl mx-auto text-center">
-          <h2 className="text-3xl lg:text-4xl font-display font-bold text-white mb-4">
+          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-display font-bold text-white mb-4">
             Ready to streamline your certificates?
           </h2>
           <p className="text-orange-100 mb-8">Join CertiFlow AI and deliver professional certificates in minutes, not hours.</p>
@@ -241,9 +241,9 @@ export default function Home() {
       </section>
 
       {/* Footer */}
-      <footer className="py-12 px-6 bg-dark-charcoal border-t border-white/5">
+      <footer className="py-10 sm:py-12 px-4 sm:px-6 bg-dark-charcoal border-t border-white/5">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-          <Logo link={false} light />
+          <Logo light />
           <div className="text-center md:text-right">
             <p className="text-sm text-gray-400">
               &copy; {new Date().getFullYear()} CertiFlow AI · Create. Personalize. Deliver.

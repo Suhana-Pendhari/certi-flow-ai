@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Save, Sparkles, Loader2, CheckCircle, Palette, FileText, Settings2 } from 'lucide-react';
 import CertificatePreview from '../components/CertificatePreview';
-import { TEMPLATES, DEFAULT_DESIGN } from '../utils/templates';
+import { TEMPLATES, TEMPLATE_CONFIG, DEFAULT_DESIGN } from '../utils/templates';
 import { certificateAPI, aiAPI } from '../services/api';
 import { showSuccess, showError } from '../utils/toast';
 
@@ -50,6 +50,21 @@ export default function CreateCertificate() {
     setSaved(false);
   };
 
+  const selectTemplate = (templateId) => {
+    const config = TEMPLATE_CONFIG[templateId] || TEMPLATE_CONFIG['modern-orange'];
+    setDesign((prev) => ({
+      ...prev,
+      template: templateId,
+      designSettings: {
+        ...prev.designSettings,
+        primaryColor: config.accent,
+        secondaryColor: config.titleColor,
+        fontFamily: config.fontFamily,
+      },
+    }));
+    setSaved(false);
+  };
+
   const updateSetting = (key, value) => {
     setDesign((prev) => ({
       ...prev,
@@ -76,8 +91,9 @@ export default function CreateCertificate() {
         template: result.template || prev.template,
         designSettings: {
           ...prev.designSettings,
-          primaryColor: result.primaryColor || prev.designSettings.primaryColor,
-          secondaryColor: result.secondaryColor || prev.designSettings.secondaryColor,
+          primaryColor: result.primaryColor || TEMPLATE_CONFIG[result.template]?.accent || prev.designSettings.primaryColor,
+          secondaryColor: result.secondaryColor || TEMPLATE_CONFIG[result.template]?.titleColor || prev.designSettings.secondaryColor,
+          fontFamily: TEMPLATE_CONFIG[result.template]?.fontFamily || prev.designSettings.fontFamily,
         },
       }));
       setActiveTab('details');
@@ -122,10 +138,10 @@ export default function CreateCertificate() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-dark">{id ? 'Edit Certificate' : 'Create Certificate'}</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-dark">{id ? 'Edit Certificate' : 'Create Certificate'}</h1>
           <p className="text-gray-500 text-sm mt-1">Design your certificate with live preview</p>
         </div>
-        <button onClick={handleSave} disabled={saving} className="btn-primary shrink-0">
+        <button onClick={handleSave} disabled={saving} className="btn-primary shrink-0 text-sm py-2.5 px-4 sm:px-6 w-full sm:w-auto">
           {saving ? <Loader2 size={18} className="animate-spin" /> : saved ? <CheckCircle size={18} /> : <Save size={18} />}
           {saving ? 'Saving...' : saved ? 'Saved!' : 'Save Design'}
         </button>
@@ -135,7 +151,7 @@ export default function CreateCertificate() {
         {/* Left panel — editor controls */}
         <div className="space-y-4 order-2 lg:order-1">
           {/* AI Assistant — always visible */}
-          <div className="card p-5">
+          <div className="card p-4 sm:p-5">
             <h3 className="font-semibold text-dark mb-3 flex items-center gap-2">
               <Sparkles size={18} className="text-orange" /> AI Design Assistant
             </h3>
@@ -177,7 +193,7 @@ export default function CreateCertificate() {
                   {TEMPLATES.map((t) => (
                     <button
                       key={t.id}
-                      onClick={() => updateField('template', t.id)}
+                      onClick={() => selectTemplate(t.id)}
                       className={`p-3 rounded-xl border-2 text-left transition-all ${
                         design.template === t.id
                           ? 'border-orange bg-orange/5'
@@ -275,9 +291,9 @@ export default function CreateCertificate() {
 
         {/* Right panel — sticky preview */}
         <div className="order-1 lg:order-2 lg:sticky lg:top-6">
-          <div className="card p-5 md:p-8 bg-gradient-to-br from-gray-50 to-white">
+          <div className="card p-3 sm:p-5 md:p-8 bg-gradient-to-br from-gray-50 to-white overflow-hidden">
             <p className="text-xs font-medium text-gray-400 uppercase tracking-wider mb-4 text-center">Live Preview</p>
-            <div className="flex justify-center overflow-hidden">
+            <div className="flex justify-center">
               <CertificatePreview design={design} studentName="STUDENT NAME" scale={0.85} />
             </div>
             <p className="text-center text-xs text-gray-400 mt-4">

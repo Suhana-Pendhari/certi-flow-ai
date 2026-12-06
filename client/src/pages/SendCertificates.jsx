@@ -97,10 +97,10 @@ export default function SendCertificates() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
         <div>
-          <h1 className="text-2xl font-bold text-dark">Send Certificates</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-dark">Send Certificates</h1>
           <p className="text-gray-500 text-sm">Distribute certificates to students via email</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 w-full sm:w-auto">
           <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
             <input
               type="checkbox"
@@ -111,11 +111,11 @@ export default function SendCertificates() {
             Use AI-generated email
           </label>
           {failedCount > 0 && (
-            <button onClick={handleRetry} disabled={sending} className="btn-secondary text-sm py-2">
+            <button onClick={handleRetry} disabled={sending} className="btn-secondary text-sm py-2 w-full sm:w-auto">
               <RefreshCw size={16} /> Retry Failed ({failedCount})
             </button>
           )}
-          <button onClick={handleSendAll} disabled={sending || pendingCount === 0} className="btn-primary text-sm">
+          <button onClick={handleSendAll} disabled={sending || pendingCount === 0} className="btn-primary text-sm w-full sm:w-auto">
             {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
             Send All ({pendingCount})
           </button>
@@ -177,7 +177,7 @@ export default function SendCertificates() {
           <div className="w-8 h-8 border-4 border-orange border-t-transparent rounded-full animate-spin" />
         </div>
       ) : certificates.length === 0 ? (
-        <div className="card p-16 text-center">
+        <div className="card p-4 sm:p-16 text-center">
           <Mail size={56} className="mx-auto text-gray-300 mb-4" />
           <h3 className="text-xl font-semibold text-dark mb-2">No generated certificates</h3>
           <p className="text-gray-500">Generate certificates first before sending them</p>
@@ -185,7 +185,7 @@ export default function SendCertificates() {
       ) : (
         <div className="card overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm min-w-[640px]">
               <thead>
                 <tr className="bg-gray-50 border-b border-gray-100">
                   <th className="text-left py-4 px-4 font-medium text-gray-500">Student</th>

@@ -88,7 +88,7 @@ export default function Settings() {
               {items.map(({ label, value }) => (
                 <div key={label} className="flex justify-between items-center py-2 border-b border-gray-50 last:border-0 gap-4">
                   <span className="text-sm text-gray-500 shrink-0">{label}</span>
-                  <span className="text-sm font-medium text-dark text-right">{value}</span>
+                  <span className="text-sm font-medium text-dark text-right break-words min-w-0">{value}</span>
                 </div>
               ))}
             </div>

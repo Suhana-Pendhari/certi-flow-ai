@@ -32,7 +32,7 @@ export default function DashboardLayout() {
   const Sidebar = ({ mobile = false }) => (
     <div className={`flex flex-col h-full w-full ${mobile ? 'pt-10' : ''}`}>
       <div className="px-5 py-6 border-b border-white/10 shrink-0">
-        <Logo link={false} light />
+        <Logo light />
       </div>
 
       <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto overflow-x-hidden">
@@ -119,14 +119,14 @@ export default function DashboardLayout() {
 
       {/* Main content */}
       <div className="lg:pl-[260px] min-h-screen flex flex-col">
-        <header className="lg:hidden sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-gray-100 px-4 py-3 flex items-center justify-between shrink-0">
-          <Logo size="sm" link={false} />
+        <header className="lg:hidden sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-gray-100 px-3 sm:px-4 py-3 flex items-center justify-between gap-2 shrink-0">
+          <Logo size="sm" />
           <button onClick={() => setMobileOpen(true)} className="p-2 rounded-lg hover:bg-gray-100">
             <Menu size={22} />
           </button>
         </header>
 
-        <main className="flex-1 p-4 md:p-6 lg:p-8 max-w-[1400px] w-full mx-auto">
+        <main className="flex-1 p-3 sm:p-6 lg:p-8 max-w-[1400px] w-full mx-auto overflow-x-hidden">
           <Outlet />
         </main>
       </div>

@@ -32,7 +32,7 @@ export default function MyCertificates() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
         <div>
-          <h1 className="text-2xl font-bold text-dark">My Certificates</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-dark">My Certificates</h1>
           <p className="text-gray-500 text-sm">Your saved certificate designs</p>
         </div>
         <Link to="/create" className="btn-primary text-sm">
@@ -45,14 +45,14 @@ export default function MyCertificates() {
           <div className="w-8 h-8 border-4 border-orange border-t-transparent rounded-full animate-spin" />
         </div>
       ) : certificates.length === 0 ? (
-        <div className="card p-16 text-center">
+        <div className="card p-10 sm:p-16 text-center">
           <Award size={56} className="mx-auto text-gray-300 mb-4" />
           <h3 className="text-xl font-semibold text-dark mb-2">No saved designs</h3>
           <p className="text-gray-500 mb-6">Create and save your first certificate design</p>
           <Link to="/create" className="btn-primary">Create Certificate</Link>
         </div>
       ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
           {certificates.map((cert, i) => (
             <motion.div
               key={cert._id}
@@ -61,7 +61,7 @@ export default function MyCertificates() {
               transition={{ delay: i * 0.05 }}
               className="card overflow-hidden group hover:-translate-y-1 transition-all duration-300 hover:shadow-lg"
             >
-              <div className="p-4 bg-gradient-to-br from-gray-50 to-white flex justify-center relative">
+              <div className="p-3 sm:p-4 bg-gradient-to-br from-gray-50 to-white flex justify-center relative overflow-hidden">
                 <CertificatePreview design={cert} scale={0.42} />
                 <div className="absolute inset-0 bg-dark/0 group-hover:bg-dark/5 transition-colors" />
               </div>

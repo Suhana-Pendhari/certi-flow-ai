@@ -1,0 +1,629 @@
+================================================================================
+                    CERTIFLOW AI - COMPLETE PROJECT DOCUMENTATION
+================================================================================
+Application: CertiFlow AI (AI-Powered Certificate Generation & Distribution Platform)
+Creator: Suhana Pendhari
+Tagline: Create. Personalize. Deliver.
+Repository Type: Full-Stack Monorepo (Node.js/Express Backend + React/Vite Frontend)
+
+--------------------------------------------------------------------------------
+TABLE OF CONTENTS
+--------------------------------------------------------------------------------
+1. EXECUTIVE SUMMARY & WHAT THE PROJECT IS
+2. COMPLETE ARCHITECTURAL OVERVIEW & DATA FLOW
+3. TECHNOLOGY STACK & TOOL SELECTION RATIONALE
+4. COMPLETE FOLDER & FILE STRUCTURE (EXHAUSTIVE BREAKDOWN)
+5. CORE SYSTEM MODULES & DEEP-DIVE IMPLEMENTATION DETAILS
+   5.1. Authentication & Session Management Module
+   5.2. Certificate Design Studio & AI Assistant Module
+   5.3. Student Roster Ingestion, Column Matching & Validation Module
+   5.4. High-Fidelity PDF Generation Engine (Puppeteer)
+   5.5. Hybrid Asset Storage Engine (Cloudinary & Local Storage Fallback)
+   5.6. Automated Email Distribution & Dynamic Copywriting Module
+   5.7. Analytics & Dashboard Metrics Module
+6. DATABASE SCHEMAS & DATA MODELS (MONGODB / MONGOOSE)
+7. REST API SPECIFICATION & ENDPOINT REFERENCE
+8. CLIENT-SIDE ARCHITECTURE (PAGES, COMPONENTS, CONTEXT & ROUTING)
+9. ENVIRONMENT VARIABLES & SECRETS CONFIGURATION
+10. RUNNING, TESTING & DEPLOYMENT GUIDE (LOCAL & PRODUCTION)
+
+
+================================================================================
+1. EXECUTIVE SUMMARY & WHAT THE PROJECT IS
+================================================================================
+CertiFlow AI is an end-to-end, enterprise-grade web application designed to 
+automate and streamline the entire certificate creation, personalization, 
+bulk generation, and distribution lifecycle for colleges, universities, bootcamps, 
+hackathons, workshops, and corporate training programs.
+
+THE PROBLEM IT SOLVES:
+Historically, issuing certificates to hundreds or thousands of participants 
+requires manual graphic design tweaks in tools like Canva or Photoshop, export 
+of individual files, manual renaming, and one-by-one emailing via mail merge 
+scripts that frequently fail or end up in spam folders.
+
+THE CERTIFLOW AI SOLUTION:
+CertiFlow AI unifies the entire workflow into a seamless 4-step pipeline:
+1. DESIGN / PROMPT: Pick a handcrafted professional template or prompt Google 
+   Gemini / Mistral AI to draft the certificate title, subtitle, organization, 
+   issuer metadata, and color palette automatically.
+2. IMPORT ROSTER: Upload `.csv`, `.xlsx`, or `.xls` spreadsheets. The system 
+   features smart header detection (fuzzy matching for names and email headers), 
+   duplicate filtering, and live validation.
+3. BULK PDF GENERATION: Automatically spins up headless Chromium via Puppeteer 
+   to render pixel-perfect, print-ready landscape PDFs (1122x793 px, standard A4 
+   landscape print ratio), and uploads them directly to Cloudinary cloud storage 
+   in isolated user/batch directory structures (with automatic local fallback).
+4. AUTOMATED EMAIL DISPATCH: Sends personalized emails with attached PDFs directly 
+   to each student's inbox using Nodemailer (Gmail SMTP) with optional AI-crafted 
+   congratulatory messaging, real-time progress indicators, and instant 1-click retry 
+   for failed dispatches.
+
+
+================================================================================
+2. COMPLETE ARCHITECTURAL OVERVIEW & DATA FLOW
+================================================================================
+
+HIGH-LEVEL SYSTEM ARCHITECTURE:
+
+ +-------------------------------------------------------------------------+
+ |                               USER (BROWSER)                            |
+ +------------------------------------+------------------------------------+
+                                      |
+                                      | HTTPS / REST API (JWT Bearer Auth)
+                                      v
+ +-------------------------------------------------------------------------+
+ |                      FRONTEND (React 18 + Vite SPA)                     |
+ |  - DashboardLayout, AuthContext, React Router DOM                       |
+ |  - Live Dynamic Certificate Preview (SVG/CSS Canvas)                    |
+ |  - Drag & Drop CSV/Excel Roster Ingestion & Client Validation           |
+ |  - Real-time Batch Progress Bars (Framer Motion UI)                     |
+ +------------------------------------+------------------------------------+
+                                      |
+                                      | JSON / Multipart Form-Data
+                                      v
+ +-------------------------------------------------------------------------+
+ |                      BACKEND (Node.js + Express.js)                     |
+ |                                                                         |
+ |   [CORS & Auth Middleware] -> [Controllers] -> [Service Layer]         |
+ |                                                                         |
+ |   +----------------------+   +---------------------+   +------------+   |
+ |   | AI Service           |   | PDF Service         |   | Email Svc  |   |
+ |   | - Google Gemini 2.5  |   | - Puppeteer         |   | - Nodemail |   |
+ |   | - Mistral AI fallback|   | - HTML/CSS Renderer |   | - SMTP     |   |
+ |   +----------+-----------+   +----------+----------+   +-----+------+   |
+ +--------------|--------------------------|--------------------|----------+
+                |                          |                    |
+                v                          v                    v
+      +-------------------+      +------------------+  +-----------------+
+      | MongoDB Atlas     |      | Cloudinary CDN   |  | Student Inboxes |
+      | (Users, Designs,  |      | (PDF Storage /   |  | (Delivered via  |
+      |  Batch Records)   |      | Local Fallback)  |  |  Gmail SMTP)    |
+      +-------------------+      +------------------+  +-----------------+
+
+
+STEP-BY-STEP DATA FLOW:
+1. User registers/logs in -> Server verifies password via bcrypt and issues a 7-day JWT.
+2. User creates a certificate design (manually or via AI Prompt). Design JSON is saved to MongoDB.
+3. User navigates to Generate -> Selects design -> Uploads roster (CSV/Excel).
+4. Server parses the file buffer in-memory via `studentParser.js`, identifies `name` and `email` columns regardless of naming variations, sanitizes strings, checks for valid email formats, and rejects duplicates.
+5. User clicks "Generate Certificates" -> Server generates a unique `batchId` (UUID) -> Puppeteer loads the rendered HTML template per student -> exports PDF buffer -> uploads to Cloudinary folder `certiflow-ai/{userId}/{batchId}/{fileName}` -> saves record in MongoDB (`GeneratedCertificate` collection).
+6. User clicks "Send Certificates" -> Server fetches all pending/failed certificates -> downloads PDF from Cloudinary or local buffer -> creates custom AI or standard congratulatory email body -> dispatches email with attached PDF via Nodemailer -> updates status to `sent` or `failed`.
+
+
+================================================================================
+3. TECHNOLOGY STACK & TOOL SELECTION RATIONALE
+================================================================================
+
+--------------------------------------------------------------------------------
+A. FRONTEND TECH STACK
+--------------------------------------------------------------------------------
+1. React 18 (`react`, `react-dom`):
+   - Purpose: Core user interface framework.
+   - Why: Component-driven architecture, declarative state handling, and fast virtual DOM updates for real-time certificate preview rendering.
+
+2. Vite (`vite`, `@vitejs/plugin-react`):
+   - Purpose: Next-generation build tool and local dev server.
+   - Why: Lightning-fast HMR (Hot Module Replacement), optimized ES modules bundling, and minimal build times compared to Webpack/CRA.
+
+3. Tailwind CSS (`tailwindcss`, `postcss`, `autoprefixer`):
+   - Purpose: Utility-first CSS design system.
+   - Why: High flexibility, custom theme extension (custom orange brand palette, dark charcoal tones, custom fonts), and zero runtime CSS overhead.
+
+4. Framer Motion (`framer-motion`):
+   - Purpose: Production-ready animations and transitions.
+   - Why: Smooth page entrances, card hover elevations, progress bar transitions, and modal drawer animations.
+
+5. Lucide React (`lucide-react`):
+   - Purpose: Iconography.
+   - Why: Clean, lightweight, consistent SVG icon set matching modern SaaS aesthetics.
+
+6. React Router DOM v7 (`react-router-dom`):
+   - Purpose: Client-side routing and protected navigation.
+   - Why: Declarative nested layouts (`DashboardLayout`), URL search parameter handling (`?batchId=...`), and authentication guard routes.
+
+7. React Toastify (`react-toastify`):
+   - Purpose: Non-blocking feedback notifications.
+   - Why: Instant visual alerts for login, design save, student upload, generation completion, and email statuses with custom styled brand colors.
+
+--------------------------------------------------------------------------------
+B. BACKEND TECH STACK
+--------------------------------------------------------------------------------
+1. Node.js (v18+) & Express.js (`express`):
+   - Purpose: Main HTTP REST API web server using modern ES Modules (`"type": "module"`).
+   - Why: Non-blocking asynchronous I/O, rich ecosystem, streamlined routing, and lightweight middleware execution.
+
+2. MongoDB & Mongoose (`mongoose`):
+   - Purpose: Document-oriented NoSQL database and Object Data Modeling (ODM).
+   - Why: Flexible JSON-like document structure perfect for nested design settings, batch records, dynamic template options, and timestamps.
+
+3. Puppeteer (`puppeteer`):
+   - Purpose: Headless Chrome/Chromium automation.
+   - Why: True pixel-perfect vector HTML-to-PDF rendering with precise CSS print backgrounds, custom web fonts, and exact landscape dimensions (1122x793).
+
+4. Cloudinary SDK (`cloudinary`):
+   - Purpose: Cloud-hosted digital asset storage and CDN delivery.
+   - Why: Reliable PDF file hosting with structured folders (`certiflow-ai/{userId}/{batchId}`), secure HTTPS delivery URLs, and persistent cloud preservation.
+
+5. Google Generative AI SDK (`@google/generative-ai`):
+   - Purpose: GenAI engine powered by Google Gemini (`gemini-2.5-flash`, `gemini-3.6-flash`, `gemini-2.0-flash-lite`).
+   - Why: Generates structured JSON for certificate design parameters and tailored congratulatory email copy with strict schema enforcement.
+
+6. Mistral AI REST API:
+   - Purpose: Secondary fallback AI provider.
+   - Why: Ensures high availability if Google Gemini API quota or service is unreachable.
+
+7. Nodemailer (`nodemailer`):
+   - Purpose: Transactional SMTP email delivery engine.
+   - Why: Robust Gmail SMTP integration, automatic stream handling for PDF attachments, and clear transport error diagnostics.
+
+8. Spreadsheet Parsers (`xlsx`, `csv-parser`):
+   - Purpose: Bulk student roster extraction from memory buffers.
+   - Why: Supports `.csv`, `.xlsx`, and `.xls` files, stream processing, and multi-sheet compatibility without saving temporary files to disk.
+
+9. Security & Authentication (`jsonwebtoken`, `bcryptjs`):
+   - Purpose: Password hashing and stateless authentication.
+   - Why: Industry-standard 12-round salt hashing for credentials and signed JWTs containing user identity for authenticated routes.
+
+10. File Upload Handling (`multer`):
+    - Purpose: In-memory multipart/form-data middleware.
+    - Why: Secure memory storage (`multer.memoryStorage()`) with 5MB file size limit and strict extension whitelisting.
+
+11. Utilities (`cors`, `dotenv`, `concurrently`):
+    - Purpose: Cross-Origin Resource Sharing whitelist management, environment variable loading, and parallel local running of client and server.
+
+
+================================================================================
+4. COMPLETE FOLDER & FILE STRUCTURE (EXHAUSTIVE BREAKDOWN)
+================================================================================
+
+certi-flow-ai/
+├── .env                         # Root environment variables (MongoDB, JWT, Cloudinary, Gemini, Gmail)
+├── .env.example                 # Example configuration template for environment setup
+├── .gitignore                   # Ignores node_modules, build artifacts, .env, and local uploads
+├── package.json                 # Monorepo root scripts (concurrently dev, install:all, build)
+├── package-lock.json            # Root dependency tree lockfile
+├── README.md                    # Comprehensive project presentation and guide
+├── sample-students.csv          # Sample dataset for testing student upload & bulk generation
+├── notes.txt                    # [THIS FILE] Complete, exhaustive project reference manual
+│
+├── server/                      # BACKEND EXPRESS APPLICATION
+│   ├── .env.example             # Backend environment template
+│   ├── app.js                   # Main server entrypoint, middleware, static files, routes, DB connection
+│   ├── package.json             # Backend dependencies, type:module, and puppeteer postinstall hook
+│   ├── package-lock.json        # Backend lockfile
+│   │
+│   ├── controllers/             # Business Logic Layer
+│   │   ├── aiController.js          # Handles AI design generation & AI email copywriting
+│   │   ├── authController.js        # Handles user registration, login, and profile fetching
+│   │   ├── certificateController.js # CRUD for certificate designs and dashboard statistics
+│   │   ├── emailController.js       # Handles single, batch, and retry email dispatches
+│   │   ├── generateController.js    # Orchestrates PDF rendering, Cloudinary upload & batch saving
+│   │   └── studentController.js     # Parses and validates uploaded CSV/Excel student rosters
+│   │
+│   ├── middleware/              # Express Middlewares
+│   │   └── auth.js                  # JWT Bearer token authentication & route protection
+│   │
+│   ├── models/                  # Mongoose MongoDB Schemas
+│   │   ├── CertificateDesign.js     # Schema for saved certificate templates & styling configs
+│   │   ├── GeneratedCertificate.js  # Schema for issued certificates, file URLs, and email statuses
+│   │   └── User.js                  # Schema for registered user accounts
+│   │
+│   ├── routes/                  # API Route Definitions
+│   │   ├── aiRoutes.js              # /api/ai endpoints
+│   │   ├── authRoutes.js            # /api/auth endpoints
+│   │   ├── certificateRoutes.js     # /api/certificates endpoints
+│   │   ├── emailRoutes.js           # /api/email endpoints
+│   │   ├── generateRoutes.js        # /api/generate & /api/generated-certificates endpoints
+│   │   └── studentRoutes.js         # /api/students endpoints
+│   │
+│   ├── services/                # Specialized External Services & Engines
+│   │   ├── aiService.js             # Google Gemini & Mistral AI prompt execution & JSON parsing
+│   │   ├── certificateRenderer.js   # Generates standalone, inline-styled HTML for certificates
+│   │   ├── cloudinaryService.js     # Cloudinary upload, local disk storage fallback, and PDF download
+│   │   ├── emailService.js          # Nodemailer Gmail transport setup, template compilation & sending
+│   │   └── pdfService.js            # Puppeteer browser management, HTML-to-PDF rendering, filename cleaner
+│   │
+│   ├── utils/                   # Shared Backend Utilities
+│   │   ├── constants.js             # Global constants (Creator Name: Suhana Pendhari, App Name)
+│   │   ├── db.js                    # MongoDB connection lifecycle and reconnection events
+│   │   └── studentParser.js         # CSV/Excel parser, column fuzzy matcher, email validator
+│   │
+│   └── uploads/                 # Local directory for PDF storage when running without Cloudinary
+│       └── certificates/            # Structured by /{userId}/{batchId}/*.pdf
+│
+└── client/                      # FRONTEND REACT 18 + VITE APPLICATION
+    ├── .env.example             # Frontend environment template (VITE_API_URL)
+    ├── index.html               # Single page HTML entry point with Google Fonts preloads
+    ├── package.json             # Frontend dependencies, scripts (dev, build, preview)
+    ├── package-lock.json        # Frontend lockfile
+    ├── postcss.config.js        # PostCSS configuration for Tailwind CSS & Autoprefixer
+    ├── tailwind.config.js       # Custom Tailwind theme (brand orange #F97316, darks, fonts)
+    ├── vercel.json              # Vercel deployment SPA rewrite routing rules
+    ├── vite.config.js           # Vite config with React plugin and /api & /uploads proxying
+    │
+    ├── public/                  # Public static assets
+    │   └── favicon.svg          # SVG application icon
+    │
+    └── src/                     # Frontend Source Code
+        ├── main.jsx             # React DOM root mounting with BrowserRouter and ToastContainer
+        ├── App.jsx              # Application router, ProtectedRoute guards, PublicRoute redirects
+        ├── index.css            # Base Tailwind layers, component utility classes (.btn-primary, .card)
+        │
+        ├── context/
+        │   └── AuthContext.jsx      # Global React Context for user state, token persistence & logout
+        │
+        ├── layouts/
+        │   └── DashboardLayout.jsx  # Responsive sidebar navigation layout for authenticated views
+        │
+        ├── components/
+        │   ├── CertificatePreview.jsx # Scalable dynamic preview of certificate templates
+        │   └── Logo.jsx               # Brand logo component with badge icon and typography
+        │
+        ├── pages/
+        │   ├── Home.jsx                 # Public landing page with hero, features, workflow, demo
+        │   ├── Login.jsx                # User sign-in page
+        │   ├── Register.jsx             # User registration page
+        │   ├── Dashboard.jsx            # Main user hub with statistics cards & recent designs
+        │   ├── CreateCertificate.jsx    # Certificate studio (AI prompt, template picker, live editor)
+        │   ├── MyCertificates.jsx       # Grid gallery of user-saved certificate designs
+        │   ├── GenerateCertificates.jsx # 4-step wizard: select design, upload CSV, validate, generate
+        │   ├── SendCertificates.jsx     # Distribution table with progress bar, AI copy toggle, retry
+        │   └── Settings.jsx             # System architecture info, user profile, creator credits
+        │
+        ├── services/
+        │   └── api.js                   # Unified fetch API client with Bearer token injection
+        │
+        └── utils/
+            ├── constants.js             # Client-side constants (Creator Name: Suhana Pendhari, App Name)
+            ├── templates.js             # 6 Default templates, color palettes, fonts, and default schema
+            └── toast.js                 # Wrapper for React Toastify notifications
+
+
+================================================================================
+5. CORE SYSTEM MODULES & DEEP-DIVE IMPLEMENTATION DETAILS
+================================================================================
+
+--------------------------------------------------------------------------------
+5.1. AUTHENTICATION & SESSION MANAGEMENT MODULE
+--------------------------------------------------------------------------------
+- Location: `server/controllers/authController.js`, `server/middleware/auth.js`, `client/src/context/AuthContext.jsx`
+- Workflow:
+  1. Registration (`POST /api/auth/register`): Checks required fields, validates that password length >= 6, verifies that the email is not already taken, hashes password using `bcrypt.hash(password, 12)`, saves to MongoDB, and signs a JWT token with `{ id: user._id }` expiring in 7 days.
+  2. Login (`POST /api/auth/login`): Finds user by lowercase email, compares password with bcrypt hash, and returns user object `{ id, name, email }` along with signed JWT.
+  3. Profile Verification (`GET /api/auth/me`): Validates Authorization header `Bearer <token>`, verifies JWT signature with `process.env.JWT_SECRET`, retrieves user without password field, and attaches `req.user`.
+  4. Client State: `AuthContext` stores token in `localStorage`, initializes state on page load via `authAPI.me()`, and provides `login()`, `register()`, and `logout()` helpers.
+
+--------------------------------------------------------------------------------
+5.2. CERTIFICATE DESIGN STUDIO & AI ASSISTANT MODULE
+--------------------------------------------------------------------------------
+- Location: `server/services/aiService.js`, `server/controllers/aiController.js`, `client/src/pages/CreateCertificate.jsx`
+- Workflow:
+  1. User inputs a natural language prompt (e.g. "Create a modern dark certificate for an AI & Machine Learning Hackathon organized by TechLabs on October 2026").
+  2. The server dispatches the request to `aiService.js`, which interfaces with `@google/generative-ai` using models `gemini-2.5-flash`, `gemini-3.6-flash`, or `gemini-2.0-flash-lite`.
+  3. Strict response schema enforcement requests structured JSON containing:
+     - `title`, `subtitle`, `description`, `organization`, `eventName`, `issuerName`, `signatureText`, `primaryColor`, `secondaryColor`, and `template`.
+  4. Resilient Fallback: If Gemini quota or model is unavailable, the service automatically attempts Mistral AI (`mistral-small-latest`) if configured, or falls back to robust regex JSON parsing.
+  5. The client dynamically populates the 3 editor tabs (Templates, Details, Settings) and updates the live interactive `CertificatePreview` canvas in real-time.
+
+--------------------------------------------------------------------------------
+5.3. STUDENT ROSTER INGESTION, COLUMN MATCHING & VALIDATION MODULE
+--------------------------------------------------------------------------------
+- Location: `server/utils/studentParser.js`, `server/controllers/studentController.js`, `client/src/pages/GenerateCertificates.jsx`
+- Workflow:
+  1. Upload: Client uploads a file via Multer in-memory storage (supports `.csv`, `.xlsx`, `.xls` up to 5MB).
+  2. Smart Fuzzy Header Matching: Identifies name columns matching `['name', 'student name', 'full name', 'studentname', 'fullname']` and email columns matching `['email', 'email id', 'mail id', 'emailid', 'mailid', 'e-mail']`.
+  3. Row Validation:
+     - Checks for missing name or missing email.
+     - Performs regular expression validation: `/^[^\s@]+@[^\s@]+\.[^\s@]+$/`.
+     - Detects and flags duplicate emails within the file.
+  4. Returns structured JSON with `{ students, summary: { total, valid, invalid } }` allowing users to preview and remove faulty records before generation.
+
+--------------------------------------------------------------------------------
+5.4. HIGH-FIDELITY PDF GENERATION ENGINE (PUPPETEER)
+--------------------------------------------------------------------------------
+- Location: `server/services/pdfService.js`, `server/services/certificateRenderer.js`
+- Workflow:
+  1. HTML Generation: `certificateRenderer.js` constructs a complete HTML document with embedded Google Fonts (Inter, Playfair Display), custom borders, geometric corner accents, dynamic SVG ornaments (gold seal, modern line, academic crest, workshop dots), and recipient data.
+  2. Browser Automation: `pdfService.js` initializes a single reusable headless Chromium instance using multi-path Chrome discovery (checking standard Windows `C:\Program Files\Google\Chrome`, Linux `/usr/bin/google-chrome`, Mac OS paths, or Puppeteer installed binaries).
+  3. Print Emulation: Loads the HTML with `networkidle0` wait state, sets viewport to 1122x793 pixels, and generates a binary PDF buffer with `printBackground: true` and zero margins.
+  4. Filename Sanitization: Creates clean filenames like `Suhana_Pendhari_suhana_Certificate.pdf`.
+
+--------------------------------------------------------------------------------
+5.5. HYBRID ASSET STORAGE ENGINE (CLOUDINARY & LOCAL STORAGE FALLBACK)
+--------------------------------------------------------------------------------
+- Location: `server/services/cloudinaryService.js`
+- Workflow:
+  1. Dual-Path Storage: Always writes the generated PDF to local disk (`server/uploads/certificates/{userId}/{batchId}/{fileName}`) for instant zero-latency access and audit trails.
+  2. Cloudinary Upload: If Cloudinary credentials are provided, streams the PDF buffer directly to Cloudinary under folder `certiflow-ai/{userId}/{batchId}` with `resource_type: 'raw'` and `format: 'pdf'`.
+  3. Fallback Resilience: If Cloudinary upload fails or API keys are omitted, gracefully defaults to the local server `/uploads/...` URL so the application never breaks.
+  4. Download Utility: `downloadCertificatePDF()` handles fetching from both Cloudinary CDN URLs and local file paths when attaching to outgoing emails.
+
+--------------------------------------------------------------------------------
+5.6. AUTOMATED EMAIL DISTRIBUTION & DYNAMIC COPYWRITING MODULE
+--------------------------------------------------------------------------------
+- Location: `server/services/emailService.js`, `server/controllers/emailController.js`, `client/src/pages/SendCertificates.jsx`
+- Workflow:
+  1. SMTP Configuration: Uses Nodemailer with Gmail service transport (`GMAIL_USER`, `GMAIL_APP_PASSWORD`).
+  2. Dynamic AI Email Copy: When "Use AI-generated email" is enabled, calls Gemini to compose a unique, warm, professional congratulatory email body mentioning the specific student name, course/event, and organization.
+  3. Attachment Delivery: Downloads the PDF certificate buffer from Cloudinary/Local and attaches it directly as `application/pdf`.
+  4. Batch Orchestration: Sends emails sequentially with real-time UI progress updates (`sending`, `sent`, `failed`). Records any SMTP errors in MongoDB under `emailError`.
+  5. 1-Click Retry: `POST /api/email/retry` allows instant re-dispatching of all failed emails in a batch.
+
+--------------------------------------------------------------------------------
+5.7. ANALYTICS & DASHBOARD METRICS MODULE
+--------------------------------------------------------------------------------
+- Location: `server/controllers/certificateController.js` (`getDashboardStats`), `client/src/pages/Dashboard.jsx`
+- Workflow:
+  1. Executes high-performance parallel count queries in MongoDB:
+     - Total certificate designs created by user.
+     - Total certificates generated across all batches.
+     - Total emails successfully delivered (`emailStatus: 'sent'`).
+  2. Displays recent certificate designs with mini-preview cards and quick links to edit or generate.
+
+
+================================================================================
+6. DATABASE SCHEMAS & DATA MODELS (MONGODB / MONGOOSE)
+================================================================================
+
+--------------------------------------------------------------------------------
+A. User Schema (`server/models/User.js`)
+--------------------------------------------------------------------------------
+Fields:
+- `name` (String, required, trimmed)
+- `email` (String, required, unique, lowercase, trimmed)
+- `password` (String, required, minlength: 6, hashed with bcrypt)
+- `createdAt`, `updatedAt` (Timestamps)
+
+--------------------------------------------------------------------------------
+B. CertificateDesign Schema (`server/models/CertificateDesign.js`)
+--------------------------------------------------------------------------------
+Fields:
+- `userId` (ObjectId, ref: 'User', required)
+- `name` (String, required, default: "Untitled Certificate")
+- `template` (String, required, default: 'classic-gold')
+  [Options: classic-gold, modern-orange, professional-black, academic, minimal, workshop]
+- `title` (String, default: 'Certificate of Completion')
+- `subtitle` (String, default: '')
+- `description` (String, default: 'This certificate is proudly presented to')
+- `organization` (String, default: '')
+- `eventName` (String, default: '')
+- `date` (String, default: formatted current date)
+- `issuerName` (String, default: '')
+- `signatureText` (String, default: '')
+- `certificateIdPrefix` (String, default: 'CERT')
+- `designSettings` (Object):
+  - `primaryColor` (String, default: '#F97316')
+  - `secondaryColor` (String, default: '#111111')
+  - `fontFamily` (String, default: 'Georgia, serif')
+  - `borderStyle` (String, default: 'double')
+- `createdAt`, `updatedAt` (Timestamps)
+
+--------------------------------------------------------------------------------
+C. GeneratedCertificate Schema (`server/models/GeneratedCertificate.js`)
+--------------------------------------------------------------------------------
+Fields:
+- `userId` (ObjectId, ref: 'User', required)
+- `designId` (ObjectId, ref: 'CertificateDesign', required)
+- `batchId` (String, required, UUID v4)
+- `studentName` (String, required)
+- `studentEmail` (String, required)
+- `filePath` (String, default: '') [Local or remote URL]
+- `cloudinaryUrl` (String, default: '') [Cloudinary CDN HTTPS URL]
+- `cloudinaryPublicId` (String, default: '')
+- `fileName` (String, required, e.g. "John_Doe_john_Certificate.pdf")
+- `generationStatus` (String, enum: ['pending', 'generated', 'failed'], default: 'generated')
+- `emailStatus` (String, enum: ['pending', 'sending', 'sent', 'failed'], default: 'pending')
+- `emailError` (String, default: '')
+- `createdAt`, `updatedAt` (Timestamps)
+
+
+================================================================================
+7. REST API SPECIFICATION & ENDPOINT REFERENCE
+================================================================================
+
+All endpoints are prefixed with `/api`. Protected routes require header:
+`Authorization: Bearer <JWT_TOKEN>`
+
+--------------------------------------------------------------------------------
+1. AUTHENTICATION (`/api/auth`)
+--------------------------------------------------------------------------------
+- `POST /api/auth/register`
+  Body: `{ "name": "John", "email": "john@example.com", "password": "secretpassword" }`
+  Response (201): `{ "token": "...", "user": { "id": "...", "name": "...", "email": "..." } }`
+
+- `POST /api/auth/login`
+  Body: `{ "email": "john@example.com", "password": "secretpassword" }`
+  Response (200): `{ "token": "...", "user": { "id": "...", "name": "...", "email": "..." } }`
+
+- `GET /api/auth/me` [Protected]
+  Response (200): `{ "user": { "id": "...", "name": "...", "email": "..." } }`
+
+--------------------------------------------------------------------------------
+2. CERTIFICATE DESIGNS (`/api/certificates`) [All Protected]
+--------------------------------------------------------------------------------
+- `GET /api/certificates/stats`
+  Response (200): `{ "totalDesigns": 5, "totalGenerated": 120, "totalSent": 115 }`
+
+- `GET /api/certificates`
+  Response (200): `[ { "_id": "...", "name": "...", "template": "...", ... } ]`
+
+- `POST /api/certificates`
+  Body: `{ "name": "AI Workshop", "template": "modern-orange", "title": "...", ... }`
+  Response (201): Created CertificateDesign object
+
+- `GET /api/certificates/:id`
+  Response (200): CertificateDesign object
+
+- `PUT /api/certificates/:id`
+  Body: Updated design fields
+  Response (200): Updated CertificateDesign object
+
+- `DELETE /api/certificates/:id`
+  Response (200): `{ "message": "Certificate design deleted" }`
+
+--------------------------------------------------------------------------------
+3. AI ASSISTANT (`/api/ai`) [All Protected]
+--------------------------------------------------------------------------------
+- `POST /api/ai/generate-design`
+  Body: `{ "prompt": "Modern certificates for Python Bootcamp" }`
+  Response (200): Structured JSON design configuration
+
+- `POST /api/ai/generate-email`
+  Body: `{ "studentName": "Rahul", "eventName": "Python Bootcamp", "organization": "TechCorp" }`
+  Response (200): `{ "subject": "...", "body": "..." }`
+
+--------------------------------------------------------------------------------
+4. STUDENT ROSTER INGESTION (`/api/students`) [Protected]
+--------------------------------------------------------------------------------
+- `POST /api/students/upload` (multipart/form-data with `file`)
+  Response (200): `{ "students": [...], "summary": { "total": 50, "valid": 48, "invalid": 2 } }`
+
+--------------------------------------------------------------------------------
+5. GENERATION & STORAGE (`/api/generate` & `/api/generated-certificates`) [All Protected]
+--------------------------------------------------------------------------------
+- `POST /api/generate`
+  Body: `{ "designId": "...", "students": [ { "name": "...", "email": "..." } ] }`
+  Response (200): `{ "batchId": "...", "total": 10, "generated": 10, "failed": 0, "certificates": [...] }`
+
+- `POST /api/generate/single`
+  Body: `{ "designId": "...", "student": { "name": "...", "email": "..." }, "batchId": "..." }`
+  Response (201): GeneratedCertificate object
+
+- `GET /api/generated-certificates?batchId=...&designId=...`
+  Response (200): Array of GeneratedCertificate records populated with design details
+
+--------------------------------------------------------------------------------
+6. EMAIL DISTRIBUTION (`/api/email`) [All Protected]
+--------------------------------------------------------------------------------
+- `POST /api/email/send`
+  Body: `{ "certificateId": "...", "useAI": true }`
+  Response (200): `{ "success": true, "message": "Email sent successfully" }`
+
+- `POST /api/email/send-all`
+  Body: `{ "batchId": "...", "certificateIds": [...], "useAI": false }`
+  Response (200): `{ "sent": 10, "failed": 0, "total": 10, "results": [...] }`
+
+- `POST /api/email/retry`
+  Body: `{ "certificateIds": ["..."] }`
+  Response (200): Re-dispatches failed emails and returns delivery summary
+
+--------------------------------------------------------------------------------
+7. SYSTEM HEALTH
+--------------------------------------------------------------------------------
+- `GET /api/health`
+  Response (200): `{ "status": "ok", "message": "CertiFlow AI API is running" }`
+
+
+================================================================================
+8. CLIENT-SIDE ARCHITECTURE (PAGES, COMPONENTS, CONTEXT & ROUTING)
+================================================================================
+
+- Routing Architecture (`client/src/App.jsx`):
+  - Public Routes:
+    * `/` -> `Home.jsx` (Landing page with features, live demo, and creator credits)
+    * `/login` -> `Login.jsx` (Redirects to dashboard if already authenticated)
+    * `/register` -> `Register.jsx` (Redirects to dashboard if already authenticated)
+  - Protected Routes (Wrapped inside `ProtectedRoute` and `DashboardLayout`):
+    * `/dashboard` -> `Dashboard.jsx` (Analytics, stats, recent designs)
+    * `/create` & `/create/:id` -> `CreateCertificate.jsx` (Design Studio & AI generator)
+    * `/certificates` -> `MyCertificates.jsx` (Saved designs gallery)
+    * `/generate` -> `GenerateCertificates.jsx` (4-step batch generator wizard)
+    * `/send` -> `SendCertificates.jsx` (Delivery tracker, SMTP sender, AI copy toggle)
+    * `/settings` -> `Settings.jsx` (Profile details and environment configurations)
+
+- Reusable Components:
+  - `CertificatePreview.jsx`: Renders an exact scaled CSS replica of the certificate layout, ensuring that what the user sees in the editor matches the final Puppeteer PDF output identically.
+  - `Logo.jsx`: Stylized application logo featuring an Award icon inside an orange gradient container.
+  - `DashboardLayout.jsx`: Responsive layout with a sleek dark sidebar, mobile drawer, user profile badge, and logout actions.
+
+
+================================================================================
+9. ENVIRONMENT VARIABLES & SECRETS CONFIGURATION
+================================================================================
+
+The project uses a unified `.env` file at the root or within `server/.env`.
+
+| Variable Name           | Example / Description                                           | Required? |
+|-------------------------|-----------------------------------------------------------------|-----------|
+| `MONGODB_URI`           | `mongodb+srv://user:pass@cluster.mongodb.net/certiflow-ai`      | YES       |
+| `JWT_SECRET`            | `super_secret_jwt_random_key_here`                              | YES       |
+| `PORT`                  | `5000` (Default backend server port)                            | OPTIONAL  |
+| `CLIENT_URL`            | `https://my-app.vercel.app,http://localhost:5173` (CORS origins)| YES       |
+| `NODE_ENV`              | `development` or `production`                                   | OPTIONAL  |
+| `GEMINI_API_KEY`        | Google AI Studio Gemini API Key                                 | YES (AI)  |
+| `GEMINI_MODEL`          | `gemini-2.5-flash` (or `gemini-3.6-flash`, etc.)                | OPTIONAL  |
+| `MISTRAL_API_KEY`       | Mistral AI API Key (Secondary AI fallback)                      | OPTIONAL  |
+| `GMAIL_USER`            | `your_email@gmail.com` (Sender Gmail address)                   | YES(Email)|
+| `GMAIL_APP_PASSWORD`    | 16-character Google App Password (not your Gmail login password)| YES(Email)|
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary Account Cloud Name                                   | YES(Cloud)|
+| `CLOUDINARY_API_KEY`    | Cloudinary API Key                                              | YES(Cloud)|
+| `CLOUDINARY_API_SECRET` | Cloudinary API Secret Key                                       | YES(Cloud)|
+| `VITE_API_URL`          | `https://my-backend.onrender.com` (Set on client for production)| PROD ONLY |
+
+
+================================================================================
+10. RUNNING, TESTING & DEPLOYMENT GUIDE (LOCAL & PRODUCTION)
+================================================================================
+
+--------------------------------------------------------------------------------
+A. LOCAL DEVELOPMENT QUICKSTART
+--------------------------------------------------------------------------------
+1. Clone the repository and install all dependencies in one command:
+   $ npm run install:all
+
+2. Create `.env` file in the root directory and configure MongoDB, JWT, Gemini, Gmail, and Cloudinary keys.
+
+3. Start both Server (Port 5000) and Client (Port 5173) concurrently:
+   $ npm run dev
+
+4. Open `http://localhost:5173` in your browser.
+
+--------------------------------------------------------------------------------
+B. TESTING BULK GENERATION
+--------------------------------------------------------------------------------
+1. Log into your account or register a new one.
+2. Go to "Create Certificate" -> Click "AI Design Assistant" -> Type "Certificate for Web Development Workshop" -> Click "Save Design".
+3. Go to "Generate" -> Select the design -> Upload `sample-students.csv` (included in the root).
+4. Click "Generate Certificates" -> Observe Puppeteer rendering and Cloudinary uploading.
+5. Click "Send Certificates" -> Toggle "Use AI-generated email" -> Click "Send All" to dispatch emails to recipient inboxes.
+
+--------------------------------------------------------------------------------
+C. PRODUCTION DEPLOYMENT
+--------------------------------------------------------------------------------
+- Frontend (Vercel):
+  * Root Directory: `client`
+  * Build Command: `npm run build`
+  * Output Directory: `dist`
+  * Environment Variable: `VITE_API_URL=https://your-backend.onrender.com`
+  * Single Page Rewrites: Configured automatically in `client/vercel.json`.
+
+- Backend (Render / Railway / VPS):
+  * Root Directory: `server`
+  * Build Command: `npm install` (Runs `postinstall: npx puppeteer browsers install chrome`)
+  * Start Command: `npm start`
+  * Environment Variables: `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL`, `GEMINI_API_KEY`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `CLOUDINARY_*`.
+
+================================================================================
+                          END OF PROJECT DOCUMENTATION
+================================================================================

@@ -31,20 +31,20 @@ export default function Dashboard() {
   return (
     <div>
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-        <h1 className="text-2xl md:text-3xl font-bold text-dark mb-2">
+        <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-dark mb-2">
           Welcome back, {user?.name?.split(' ')[0]}!
         </h1>
-        <p className="text-gray-500 mb-8">Here&apos;s an overview of your certificate activity</p>
+        <p className="text-gray-500 mb-6 sm:mb-8 text-sm sm:text-base">Here&apos;s an overview of your certificate activity</p>
       </motion.div>
 
-      <div className="grid md:grid-cols-3 gap-6 mb-10">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-6 mb-8 sm:mb-10">
         {statCards.map(({ label, value, icon: Icon, color }, i) => (
           <motion.div
             key={label}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.1 }}
-            className="card p-6"
+            className="card p-4 sm:p-6"
           >
             <div className="flex items-center justify-between">
               <div>
@@ -78,7 +78,7 @@ export default function Dashboard() {
           <Link to="/create" className="btn-primary">Create Certificate</Link>
         </div>
       ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
           {recent.map((cert, i) => (
             <motion.div
               key={cert._id}
@@ -87,7 +87,7 @@ export default function Dashboard() {
               transition={{ delay: i * 0.1 }}
               className="card overflow-hidden group hover:-translate-y-1 transition-transform duration-300"
             >
-              <div className="p-4 bg-gray-50 flex justify-center">
+              <div className="p-3 sm:p-4 bg-gray-50 flex justify-center overflow-hidden">
                 <CertificatePreview design={cert} scale={0.45} />
               </div>
               <div className="p-4">

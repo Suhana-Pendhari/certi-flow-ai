@@ -1,6 +1,9 @@
+import { useEffect, useRef, useState } from 'react';
 import { TEMPLATE_CONFIG } from '../utils/templates';
 
 export default function CertificatePreview({ design, studentName = 'STUDENT NAME', scale = 1 }) {
+  const wrapRef = useRef(null);
+  const [fitScale, setFitScale] = useState(scale);
   const template = design?.template || 'modern-orange';
   const config = TEMPLATE_CONFIG[template] || TEMPLATE_CONFIG['modern-orange'];
   const settings = design?.designSettings || {};
@@ -20,17 +23,41 @@ export default function CertificatePreview({ design, studentName = 'STUDENT NAME
   const baseWidth = 560;
   const baseHeight = 396;
 
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const update = () => {
+      const available = el.clientWidth;
+      setFitScale(available > 0 ? Math.min(scale, available / baseWidth) : scale);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [scale]);
+
+  const s = fitScale;
+
+  const hex = config.bg.replace('#', '');
+  const r = parseInt(hex.slice(0, 2), 16);
+  const g = parseInt(hex.slice(2, 4), 16);
+  const b = parseInt(hex.slice(4, 6), 16);
+  const isDarkBg = (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.5;
+  const mutedColor = isDarkBg ? 'rgba(226,232,240,0.65)' : '#6B7280';
+  const faintColor = isDarkBg ? 'rgba(226,232,240,0.45)' : '#9CA3AF';
+
   return (
+    <div ref={wrapRef} className="w-full max-w-full min-w-0 overflow-hidden">
     <div
       className="relative overflow-hidden shadow-2xl rounded-lg mx-auto"
-      style={{ width: baseWidth * scale, height: baseHeight * scale }}
+      style={{ width: baseWidth * s, height: baseHeight * s }}
     >
       <div
         className="flex flex-col items-center justify-center p-8 relative"
         style={{
           width: baseWidth,
           height: baseHeight,
-          transform: `scale(${scale})`,
+          transform: `scale(${s})`,
           transformOrigin: 'top left',
           background: config.bg,
           border: `4px double ${primaryColor}`,
@@ -79,7 +106,7 @@ export default function CertificatePreview({ design, studentName = 'STUDENT NAME
 
           <div className="w-8 h-0.5 my-2" style={{ background: primaryColor, opacity: 0.5 }} />
 
-          <p className="text-[9px] italic text-gray-500 mt-2">{description}</p>
+          <p className="text-[9px] italic mt-2" style={{ color: mutedColor }}>{description}</p>
 
           <p
             className="text-xl font-bold mt-2 pb-1 text-center min-w-[200px]"
@@ -94,17 +121,18 @@ export default function CertificatePreview({ design, studentName = 'STUDENT NAME
             </p>
           )}
 
-          <p className="text-[8px] text-gray-500 mt-3">{date}</p>
+          <p className="text-[8px] mt-3" style={{ color: mutedColor }}>{date}</p>
 
           <div className="flex justify-center w-full mt-4 px-8">
             <div className="text-center">
               <div className="w-24 border-t mb-1 mx-auto" style={{ borderColor: secondaryColor }} />
               {issuerName && <p className="text-[8px] font-semibold" style={{ color: secondaryColor }}>{issuerName}</p>}
-              {signatureText && <p className="text-[7px] text-gray-400">{signatureText}</p>}
+              {signatureText && <p className="text-[7px]" style={{ color: faintColor }}>{signatureText}</p>}
             </div>
           </div>
         </div>
       </div>
+    </div>
     </div>
   );
 }

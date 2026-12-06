@@ -121,7 +121,7 @@ export default function GenerateCertificates() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-dark mb-2">Generate Certificates</h1>
+      <h1 className="text-xl sm:text-2xl font-bold text-dark mb-2">Generate Certificates</h1>
       <p className="text-gray-500 mb-8">Upload student data and generate personalized certificates</p>
 
       {error && (
@@ -131,14 +131,14 @@ export default function GenerateCertificates() {
       )}
 
       {/* Step 1: Select Design */}
-      <div className="card p-6 mb-6">
+      <div className="card p-4 sm:p-6 mb-6">
         <h2 className="font-semibold text-dark mb-4">1. Select Certificate Design</h2>
         {designs.length === 0 ? (
           <p className="text-gray-500 text-sm">
             No saved designs. <Link to="/create" className="text-orange font-medium">Create one first</Link>
           </p>
         ) : (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
             {designs.map((d) => (
               <button
                 key={d._id}
@@ -158,7 +158,7 @@ export default function GenerateCertificates() {
       </div>
 
       {/* Step 2: Upload */}
-      <div className="card p-6 mb-6">
+      <div className="card p-4 sm:p-6 mb-6">
         <h2 className="font-semibold text-dark mb-4">2. Upload Student Data</h2>
         <p className="text-sm text-gray-500 mb-4">
           Upload a CSV or Excel file with <code className="bg-gray-100 px-1 rounded">name</code> and{' '}
@@ -166,7 +166,7 @@ export default function GenerateCertificates() {
         </p>
         <div
           onClick={() => fileRef.current?.click()}
-          className="border-2 border-dashed border-gray-200 rounded-xl p-10 text-center cursor-pointer hover:border-orange hover:bg-orange/5 transition-all"
+          className="border-2 border-dashed border-gray-200 rounded-xl p-6 sm:p-10 text-center cursor-pointer hover:border-orange hover:bg-orange/5 transition-all"
         >
           {uploading ? (
             <Loader2 size={40} className="mx-auto text-orange animate-spin mb-3" />
@@ -181,7 +181,7 @@ export default function GenerateCertificates() {
 
       {/* Step 3: Preview Table */}
       {students.length > 0 && (
-        <div className="card p-6 mb-6 overflow-x-auto">
+        <div className="card p-4 sm:p-6 mb-6 overflow-x-auto">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-semibold text-dark flex items-center gap-2">
               <FileSpreadsheet size={18} /> Student Preview
@@ -194,7 +194,7 @@ export default function GenerateCertificates() {
               </div>
             )}
           </div>
-          <table className="w-full text-sm">
+          <table className="w-full text-sm min-w-[560px]">
             <thead>
               <tr className="border-b border-gray-100">
                 <th className="text-left py-3 px-2 font-medium text-gray-500">#</th>
@@ -234,7 +234,7 @@ export default function GenerateCertificates() {
 
       {/* Step 4: Generate */}
       {selectedDesign && validCount > 0 && !result && (
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="card p-6 mb-6">
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="card p-4 sm:p-6 mb-6">
           <h2 className="font-semibold text-dark mb-2">3. Generate Certificates</h2>
           <p className="text-sm text-gray-500 mb-1">
             <strong>{selectedDesign.name}</strong> — {validCount} students ready
