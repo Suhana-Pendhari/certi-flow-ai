@@ -1,10 +1,12 @@
 import puppeteer from 'puppeteer';
+import { install, resolveBuildId, detectBrowserPlatform } from '@puppeteer/browsers';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { renderCertificateHTML } from './certificateRenderer.js';
 
 let browserInstance = null;
+let chromeInstallPromise = null;
 
 const findChromeExecutable = () => {
   if (process.env.PUPPETEER_EXECUTABLE_PATH) return process.env.PUPPETEER_EXECUTABLE_PATH;
@@ -40,10 +42,38 @@ const findChromeExecutable = () => {
   return null;
 };
 
+const getCacheDir = () =>
+  process.env.PUPPETEER_CACHE_DIR || path.join(os.homedir(), '.cache', 'puppeteer');
+
+const installChrome = async () => {
+  if (!chromeInstallPromise) {
+    chromeInstallPromise = (async () => {
+      const platform = detectBrowserPlatform();
+      const buildId = await resolveBuildId('chrome', platform, 'stable');
+      console.log(`[PDF] Chrome not found. Downloading Chrome ${buildId} for Puppeteer...`);
+      const result = await install({
+        browser: 'chrome',
+        buildId,
+        cacheDir: getCacheDir(),
+      });
+      console.log(`[PDF] Chrome installed at ${result.executablePath}`);
+      return result.executablePath;
+    })().catch((err) => {
+      chromeInstallPromise = null;
+      throw err;
+    });
+  }
+  return chromeInstallPromise;
+};
+
 const getBrowser = async () => {
   if (browserInstance) return browserInstance;
 
-  const executablePath = findChromeExecutable();
+  let executablePath = findChromeExecutable();
+  if (!executablePath) {
+    executablePath = await installChrome();
+  }
+
   const launchOptions = {
     headless: true,
     args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
