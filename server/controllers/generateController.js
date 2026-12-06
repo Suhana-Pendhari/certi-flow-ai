@@ -6,7 +6,16 @@ import { uploadCertificatePDF } from '../services/cloudinaryService.js';
 
 const saveGeneratedCertificate = async ({ userId, designId, batchId, student, design }) => {
   const fileName = buildCertificateFileName(student.name, student.email);
-  const { pdfBuffer } = await generateCertificatePDF(design.toObject(), student.name, fileName);
+  const payload = typeof design.toObject === 'function' ? design.toObject() : design;
+  let pdfBuffer;
+  try {
+    ({ pdfBuffer } = await generateCertificatePDF(payload, student.name, fileName));
+  } catch (err) {
+    throw new Error(`Could not create PDF for ${student.name}: ${err.message}`);
+  }
+  if (!pdfBuffer?.length) {
+    throw new Error('PDF generation produced an empty file');
+  }
 
   const uploadResult = await uploadCertificatePDF(pdfBuffer, {
     userId: userId.toString(),
