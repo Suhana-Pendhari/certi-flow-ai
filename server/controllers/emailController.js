@@ -9,6 +9,7 @@ export const sendSingleEmail = async (req, res) => {
     if (!cert) return res.status(404).json({ message: 'Certificate not found' });
 
     const design = cert.designId;
+    const designPayload = design?.toObject ? design.toObject() : design;
     await GeneratedCertificate.findByIdAndUpdate(cert._id, { emailStatus: 'sending' });
 
     try {
@@ -16,11 +17,13 @@ export const sendSingleEmail = async (req, res) => {
         studentName: cert.studentName,
         studentEmail: cert.studentEmail,
         filePath: cert.filePath,
+        localFilePath: cert.localFilePath,
         cloudinaryUrl: cert.cloudinaryUrl,
         fileName: cert.fileName,
         eventName: design?.eventName,
         organization: design?.organization,
         certificateTitle: design?.title,
+        design: designPayload,
         useAI: !!useAI,
       });
 
@@ -60,11 +63,13 @@ export const sendAllEmails = async (req, res) => {
           studentName: cert.studentName,
           studentEmail: cert.studentEmail,
           filePath: cert.filePath,
+          localFilePath: cert.localFilePath,
           cloudinaryUrl: cert.cloudinaryUrl,
           fileName: cert.fileName,
           eventName: design?.eventName,
           organization: design?.organization,
           certificateTitle: design?.title,
+          design: design?.toObject ? design.toObject() : design,
           useAI: !!useAI,
         });
 

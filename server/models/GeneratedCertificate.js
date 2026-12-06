@@ -8,6 +8,7 @@ const generatedCertificateSchema = new mongoose.Schema(
     studentName: { type: String, required: true },
     studentEmail: { type: String, required: true },
     filePath: { type: String, default: '' },
+    localFilePath: { type: String, default: '' },
     cloudinaryUrl: { type: String, default: '' },
     cloudinaryPublicId: { type: String, default: '' },
     fileName: { type: String, required: true },

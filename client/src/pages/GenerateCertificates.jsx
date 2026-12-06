@@ -5,6 +5,7 @@ import { Upload, FileSpreadsheet, Loader2, CheckCircle, AlertTriangle, Send } fr
 import { certificateAPI, studentAPI, generateAPI } from '../services/api';
 import { showSuccess, showError } from '../utils/toast';
 import CertificatePreview from '../components/CertificatePreview';
+import { getClientType } from '../utils/device';
 
 export default function GenerateCertificates() {
   const [searchParams] = useSearchParams();
@@ -86,6 +87,7 @@ export default function GenerateCertificates() {
           designId: selectedDesign._id,
           batchId,
           student: { name: student.name, email: student.email },
+          client: getClientType(),
         });
         generated += 1;
       } catch (err) {

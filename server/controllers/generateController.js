@@ -32,7 +32,8 @@ const saveGeneratedCertificate = async ({ userId, designId, batchId, student, de
     fileName,
     cloudinaryUrl: uploadResult.secure_url,
     cloudinaryPublicId: uploadResult.public_id,
-    filePath: uploadResult.secure_url,
+    filePath: uploadResult.filePath || uploadResult.secure_url,
+    localFilePath: uploadResult.local_path || '',
     generationStatus: 'generated',
     emailStatus: 'pending',
   });
