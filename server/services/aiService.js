@@ -130,7 +130,7 @@ const DESIGN_INSTRUCTION = `You are a certificate design assistant. Return ONLY 
   "eventName": "string",
   "issuerName": "string",
   "signatureText": "string",
-  "template": "one of: classic-gold, modern-orange, professional-black, academic, minimal, workshop, emerald, royal, burgundy, midnight, violet, teal"
+  "template": "one of: classic-gold, modern-orange, professional-black, academic, minimal, workshop"
 }
 Do not include markdown, explanations, or HTML. Only JSON.`;
 

@@ -10,6 +10,13 @@ export default function CertificatePreview({ design, studentName = 'STUDENT NAME
   const primaryColor = settings.primaryColor || config.accent;
   const secondaryColor = settings.secondaryColor || config.titleColor;
   const fontFamily = settings.fontFamily || config.fontFamily;
+  const borderStyle = settings.borderStyle || 'double';
+  const outerBorder =
+    borderStyle === 'dashed'
+      ? `3px dashed ${primaryColor}`
+      : borderStyle === 'solid'
+        ? `5px solid ${primaryColor}`
+        : `4px double ${primaryColor}`;
 
   const title = design?.title || 'Certificate of Completion';
   const subtitle = design?.subtitle || '';
@@ -60,7 +67,7 @@ export default function CertificatePreview({ design, studentName = 'STUDENT NAME
           transform: `scale(${s})`,
           transformOrigin: 'top left',
           background: config.bg,
-          border: `4px double ${primaryColor}`,
+          border: outerBorder,
           fontFamily,
         }}
       >

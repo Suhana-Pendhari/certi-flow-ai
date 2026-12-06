@@ -138,7 +138,7 @@ export default function GenerateCertificates() {
             No saved designs. <Link to="/create" className="text-orange font-medium">Create one first</Link>
           </p>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
             {designs.map((d) => (
               <button
                 key={d._id}
