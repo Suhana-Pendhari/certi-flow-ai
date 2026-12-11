@@ -1,4 +1,4 @@
-import { generateCertificateDesign, generateEmail, getActiveProvider } from '../services/aiService.js';
+import { generateCertificateDesign, getActiveProvider } from '../services/aiService.js';
 
 export const generateDesign = async (req, res) => {
   try {
@@ -29,18 +29,5 @@ export const generateDesign = async (req, res) => {
     }
 
     res.status(500).json({ message: userMessage });
-  }
-};
-
-export const generateEmailContent = async (req, res) => {
-  try {
-    const { studentName, eventName, organization, certificateTitle } = req.body;
-    if (!getActiveProvider()) {
-      return res.status(503).json({ message: 'AI provider not configured' });
-    }
-    const email = await generateEmail({ studentName, eventName, organization, certificateTitle });
-    res.json(email);
-  } catch (error) {
-    res.status(500).json({ message: 'Failed to generate email content' });
   }
 };

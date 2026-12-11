@@ -2,7 +2,13 @@ import crypto from 'crypto';
 import CertificateDesign from '../models/CertificateDesign.js';
 import GeneratedCertificate from '../models/GeneratedCertificate.js';
 import { generateCertificatePDF, buildCertificateFileName } from '../services/pdfService.js';
-import { uploadCertificatePDF } from '../services/cloudinaryService.js';
+import { readSavedCertificatePDF, saveLocalCertificatePDF, uploadCertificatePDF } from '../services/cloudinaryService.js';
+
+const withoutPdfBuffer = (cert) => {
+  const plain = typeof cert.toObject === 'function' ? cert.toObject() : { ...cert };
+  delete plain.pdfBuffer;
+  return plain;
+};
 
 const saveGeneratedCertificate = async ({ userId, designId, batchId, student, design }) => {
   const fileName = buildCertificateFileName(student.name, student.email);
@@ -23,13 +29,14 @@ const saveGeneratedCertificate = async ({ userId, designId, batchId, student, de
     fileName,
   });
 
-  return GeneratedCertificate.create({
+  const cert = await GeneratedCertificate.create({
     userId,
     designId: design._id,
     batchId,
     studentName: student.name,
     studentEmail: student.email,
     fileName,
+    pdfBuffer,
     cloudinaryUrl: uploadResult.secure_url,
     cloudinaryPublicId: uploadResult.public_id,
     filePath: uploadResult.filePath || uploadResult.secure_url,
@@ -37,6 +44,16 @@ const saveGeneratedCertificate = async ({ userId, designId, batchId, student, de
     generationStatus: 'generated',
     emailStatus: 'pending',
   });
+
+  const remoteUrl = uploadResult.secure_url || '';
+  if (!/^https?:\/\//i.test(remoteUrl)) {
+    const viewPath = `/api/generated-certificates/${cert._id}/pdf`;
+    cert.cloudinaryUrl = viewPath;
+    cert.filePath = viewPath;
+    await cert.save();
+  }
+
+  return cert;
 };
 
 export const generateCertificates = async (req, res) => {
@@ -66,7 +83,7 @@ export const generateCertificates = async (req, res) => {
           student,
           design,
         });
-        results.push({ ...cert.toObject(), success: true });
+        results.push({ ...withoutPdfBuffer(cert), success: true });
       } catch (err) {
         results.push({
           studentName: student.name,
@@ -112,10 +129,93 @@ export const generateSingleCertificate = async (req, res) => {
       design,
     });
 
-    res.status(201).json(cert);
+    res.status(201).json(withoutPdfBuffer(cert));
   } catch (error) {
     console.error('Single generation error:', error.message);
     res.status(500).json({ message: error.message || 'Certificate generation failed' });
+  }
+};
+
+const safeFileName = (fileName = '') => {
+  const decoded = decodeURIComponent(fileName);
+  if (!decoded || decoded.includes('..') || decoded.includes('/') || decoded.includes('\\')) return '';
+  return decoded;
+};
+
+const sendPdf = (res, buffer, fileName) => {
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Length', buffer.length);
+  res.setHeader('Content-Disposition', `inline; filename="${String(fileName).replace(/"/g, '')}"`);
+  res.setHeader('Cache-Control', 'private, max-age=86400');
+  res.send(buffer);
+};
+
+const loadCertificateBuffer = async (cert, { userId, batchId, fileName }) => {
+  let buffer = cert?.pdfBuffer?.length ? Buffer.from(cert.pdfBuffer) : null;
+  if (!buffer) {
+    buffer = await readSavedCertificatePDF({
+      userId,
+      batchId,
+      fileName,
+      localFilePath: cert?.localFilePath,
+    });
+  }
+
+  if (!buffer && cert?.designId) {
+    const design = typeof cert.designId.toObject === 'function' ? cert.designId.toObject() : cert.designId;
+    ({ pdfBuffer: buffer } = await generateCertificatePDF(design, cert.studentName, fileName));
+    if (buffer?.length) {
+      await GeneratedCertificate.updateOne({ _id: cert._id }, { pdfBuffer: buffer });
+      await saveLocalCertificatePDF(buffer, { userId, batchId, fileName });
+    }
+  }
+
+  return buffer?.length ? buffer : null;
+};
+
+export const serveCertificatePdf = async (req, res) => {
+  try {
+    const fileName = safeFileName(req.params.fileName);
+    const { userId, batchId } = req.params;
+    if (!fileName || !userId || !batchId) {
+      return res.status(400).type('text/plain').send('Invalid certificate link');
+    }
+
+    const cert = await GeneratedCertificate.findOne({ userId, batchId, fileName })
+      .select('+pdfBuffer')
+      .populate('designId');
+    const buffer = await loadCertificateBuffer(cert, { userId, batchId, fileName });
+    if (!buffer) {
+      return res.status(404).type('text/plain').send('Certificate PDF was not found');
+    }
+    sendPdf(res, buffer, fileName);
+  } catch (error) {
+    console.error('Certificate file error:', error.message);
+    res.status(500).type('text/plain').send(error.message || 'Could not open certificate');
+  }
+};
+
+export const serveGeneratedCertificateById = async (req, res) => {
+  try {
+    if (!/^[a-f\d]{24}$/i.test(req.params.id || '')) {
+      return res.status(400).type('text/plain').send('Invalid certificate link');
+    }
+
+    const cert = await GeneratedCertificate.findById(req.params.id).select('+pdfBuffer').populate('designId');
+    if (!cert) return res.status(404).type('text/plain').send('Certificate PDF was not found');
+
+    const buffer = await loadCertificateBuffer(cert, {
+      userId: cert.userId,
+      batchId: cert.batchId,
+      fileName: cert.fileName,
+    });
+    if (!buffer) {
+      return res.status(404).type('text/plain').send('Certificate PDF was not found');
+    }
+    sendPdf(res, buffer, cert.fileName);
+  } catch (error) {
+    console.error('Certificate file error:', error.message);
+    res.status(500).type('text/plain').send(error.message || 'Could not open certificate');
   }
 };
 

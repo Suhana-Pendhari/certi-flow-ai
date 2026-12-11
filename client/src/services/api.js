@@ -9,6 +9,13 @@ export const getFileUrl = (url) => {
   return BACKEND_URL ? `${BACKEND_URL}${url.startsWith('/') ? '' : '/'}${url}` : url;
 };
 
+export const getCertificateUrl = (cert) => {
+  const stored = cert?.cloudinaryUrl || cert?.filePath || '';
+  if (/^https?:\/\//i.test(stored)) return stored;
+  if (cert?._id) return getFileUrl(`/api/generated-certificates/${cert._id}/pdf`);
+  return getFileUrl(stored);
+};
+
 const request = async (endpoint, options = {}) => {
   const token = getToken();
   const headers = { ...options.headers };

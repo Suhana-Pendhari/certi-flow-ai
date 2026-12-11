@@ -12,6 +12,7 @@ const generatedCertificateSchema = new mongoose.Schema(
     cloudinaryUrl: { type: String, default: '' },
     cloudinaryPublicId: { type: String, default: '' },
     fileName: { type: String, required: true },
+    pdfBuffer: { type: Buffer, select: false },
     generationStatus: {
       type: String,
       enum: ['pending', 'generated', 'failed'],

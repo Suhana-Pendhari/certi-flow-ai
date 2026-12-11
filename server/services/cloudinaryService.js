@@ -40,6 +40,19 @@ export const saveLocalCertificatePDF = async (pdfBuffer, { userId, batchId, file
   };
 };
 
+export const readSavedCertificatePDF = async ({ userId, batchId, fileName, localFilePath }) => {
+  if (localFilePath && fs.existsSync(localFilePath)) {
+    const buffer = await fs.promises.readFile(localFilePath);
+    if (buffer.length) return buffer;
+  }
+
+  if (!userId || !batchId || !fileName) return null;
+  const absoluteFilePath = path.join(uploadsRoot, 'certificates', String(userId), String(batchId), fileName);
+  if (!fs.existsSync(absoluteFilePath)) return null;
+  const buffer = await fs.promises.readFile(absoluteFilePath);
+  return buffer.length ? buffer : null;
+};
+
 export const uploadCertificatePDF = async (pdfBuffer, { userId, batchId, fileName }) => {
   // Always save locally first as reliable backup & quick access
   const { localFilePath, localUrl } = await saveLocalCertificatePDF(pdfBuffer, {
@@ -68,7 +81,7 @@ export const uploadCertificatePDF = async (pdfBuffer, { userId, batchId, fileNam
         {
           folder,
           public_id: publicId,
-          resource_type: 'raw',
+          resource_type: 'image',
           format: 'pdf',
           type: 'upload',
         },
@@ -88,8 +101,12 @@ export const uploadCertificatePDF = async (pdfBuffer, { userId, batchId, fileNam
       isLocal: false,
     };
   } catch (error) {
+    const detail = error?.message || String(error);
+    const permissionDenied = error?.http_code === 403 || /missing permissions|forbidden/i.test(detail);
     console.warn(
-      `[Storage] Cloudinary upload returned (${error.message || error}). Successfully saved to local storage at ${localUrl}`
+      permissionDenied
+        ? `[Storage] Cloudinary refused the upload (${detail}). The API key cannot create files. The certificate is being served by this app at ${localUrl}`
+        : `[Storage] Cloudinary upload failed (${detail}). The certificate is being served by this app at ${localUrl}`
     );
     return {
       secure_url: localUrl,

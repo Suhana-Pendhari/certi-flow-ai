@@ -145,23 +145,6 @@ export const generateCertificateDesign = async (userPrompt) => {
   return design;
 };
 
-export const generateEmail = async ({ studentName, eventName, organization, certificateTitle }) => {
-  const systemInstruction = `You are an email writing assistant. Return ONLY a valid JSON object:
-{
-  "subject": "email subject line",
-  "body": "email body text (plain text, no HTML)"
-}
-Keep it professional, warm, and concise.`;
-
-  const prompt = `Write a certificate delivery email for:
-Student: ${studentName}
-Event/Course: ${eventName || 'the program'}
-Organization: ${organization || 'our organization'}
-Certificate Title: ${certificateTitle || 'Certificate of Completion'}`;
-
-  return callAI(prompt, systemInstruction);
-};
-
 export const getActiveProvider = () => {
   const provider = getProvider();
   if (provider === 'mistral' && process.env.MISTRAL_API_KEY) return 'mistral';

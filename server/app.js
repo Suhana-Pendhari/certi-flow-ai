@@ -10,6 +10,7 @@ import aiRoutes from './routes/aiRoutes.js';
 import studentRoutes from './routes/studentRoutes.js';
 import generateRoutes from './routes/generateRoutes.js';
 import emailRoutes from './routes/emailRoutes.js';
+import { serveCertificatePdf, serveGeneratedCertificateById } from './controllers/generateController.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -48,6 +49,8 @@ app.use(
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
+app.get('/uploads/certificates/:userId/:batchId/:fileName', serveCertificatePdf);
+app.get('/api/generated-certificates/:id/pdf', serveGeneratedCertificateById);
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 app.get('/api/health', (_req, res) => {
@@ -84,7 +87,7 @@ app.use((err, _req, res, _next) => {
 const startServer = async () => {
   try {
     await connectDB();
-    const server = app.listen(PORT, () => {
+    const server = app.listen(PORT, '0.0.0.0', () => {
       console.log(`CertiFlow AI server running on port ${PORT}`);
     });
     server.on('error', (error) => {

@@ -36,7 +36,7 @@ export default function Settings() {
     {
       icon: Cloud,
       title: 'Certificate Storage',
-      description: 'Generated PDFs are stored on Cloudinary in organized folders.',
+      description: 'Certificates open from this app on phone and desktop. Cloudinary is used when the API key is allowed to upload.',
       items: [
         { label: 'Provider', value: 'Cloudinary' },
         { label: 'Folder', value: 'certiflow-ai/{userId}/{batchId}/' },

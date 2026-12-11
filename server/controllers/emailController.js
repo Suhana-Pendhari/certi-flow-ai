@@ -4,8 +4,10 @@ import { sendCertificateEmail } from '../services/emailService.js';
 
 export const sendSingleEmail = async (req, res) => {
   try {
-    const { certificateId, useAI } = req.body;
-    const cert = await GeneratedCertificate.findOne({ _id: certificateId, userId: req.user._id }).populate('designId');
+    const { certificateId } = req.body;
+    const cert = await GeneratedCertificate.findOne({ _id: certificateId, userId: req.user._id })
+      .select('+pdfBuffer')
+      .populate('designId');
     if (!cert) return res.status(404).json({ message: 'Certificate not found' });
 
     const design = cert.designId;
@@ -13,19 +15,22 @@ export const sendSingleEmail = async (req, res) => {
     await GeneratedCertificate.findByIdAndUpdate(cert._id, { emailStatus: 'sending' });
 
     try {
-      await sendCertificateEmail({
+      const sent = await sendCertificateEmail({
         studentName: cert.studentName,
         studentEmail: cert.studentEmail,
         filePath: cert.filePath,
         localFilePath: cert.localFilePath,
         cloudinaryUrl: cert.cloudinaryUrl,
+        pdfBuffer: cert.pdfBuffer,
         fileName: cert.fileName,
         eventName: design?.eventName,
         organization: design?.organization,
         certificateTitle: design?.title,
         design: designPayload,
-        useAI: !!useAI,
       });
+      if (!cert.pdfBuffer?.length && sent.pdfBuffer?.length) {
+        await GeneratedCertificate.updateOne({ _id: cert._id }, { pdfBuffer: sent.pdfBuffer });
+      }
 
       await GeneratedCertificate.findByIdAndUpdate(cert._id, { emailStatus: 'sent', emailError: '' });
       res.json({ success: true, message: 'Email sent successfully' });
@@ -43,12 +48,12 @@ export const sendSingleEmail = async (req, res) => {
 
 export const sendAllEmails = async (req, res) => {
   try {
-    const { batchId, certificateIds, useAI } = req.body;
+    const { batchId, certificateIds } = req.body;
     const filter = { userId: req.user._id, emailStatus: { $in: ['pending', 'failed'] } };
     if (batchId) filter.batchId = batchId;
     if (certificateIds?.length) filter._id = { $in: certificateIds };
 
-    const certificates = await GeneratedCertificate.find(filter).populate('designId');
+    const certificates = await GeneratedCertificate.find(filter).select('+pdfBuffer').populate('designId');
     if (certificates.length === 0) {
       return res.json({ sent: 0, failed: 0, results: [], message: 'No certificates to send' });
     }
@@ -59,19 +64,22 @@ export const sendAllEmails = async (req, res) => {
       await GeneratedCertificate.findByIdAndUpdate(cert._id, { emailStatus: 'sending' });
 
       try {
-        await sendCertificateEmail({
+        const sent = await sendCertificateEmail({
           studentName: cert.studentName,
           studentEmail: cert.studentEmail,
           filePath: cert.filePath,
           localFilePath: cert.localFilePath,
           cloudinaryUrl: cert.cloudinaryUrl,
+          pdfBuffer: cert.pdfBuffer,
           fileName: cert.fileName,
           eventName: design?.eventName,
           organization: design?.organization,
           certificateTitle: design?.title,
           design: design?.toObject ? design.toObject() : design,
-          useAI: !!useAI,
         });
+        if (!cert.pdfBuffer?.length && sent.pdfBuffer?.length) {
+          await GeneratedCertificate.updateOne({ _id: cert._id }, { pdfBuffer: sent.pdfBuffer });
+        }
 
         await GeneratedCertificate.findByIdAndUpdate(cert._id, { emailStatus: 'sent', emailError: '' });
         results.push({ id: cert._id, studentName: cert.studentName, status: 'sent' });

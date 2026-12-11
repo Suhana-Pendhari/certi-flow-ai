@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Mail, Loader2, CheckCircle, XCircle, RefreshCw, Send } from 'lucide-react';
-import { generateAPI, emailAPI, getFileUrl } from '../services/api';
+import { generateAPI, emailAPI, getCertificateUrl } from '../services/api';
 import { showSuccess, showError, showInfo } from '../utils/toast';
 
 const STATUS_STYLES = {
@@ -17,7 +17,6 @@ export default function SendCertificates() {
   const [certificates, setCertificates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
-  const [useAI, setUseAI] = useState(false);
   const [sendProgress, setSendProgress] = useState(null);
   const [sendResult, setSendResult] = useState(null);
 
@@ -50,7 +49,7 @@ export default function SendCertificates() {
       );
 
       try {
-        await emailAPI.sendOne({ certificateId: cert._id, useAI });
+        await emailAPI.sendOne({ certificateId: cert._id });
         sent += 1;
         setCertificates((prev) =>
           prev.map((c) => (c._id === cert._id ? { ...c, emailStatus: 'sent', emailError: '' } : c))
@@ -101,15 +100,6 @@ export default function SendCertificates() {
           <p className="text-gray-500 text-sm">Distribute certificates to students via email</p>
         </div>
         <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 w-full sm:w-auto">
-          <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={useAI}
-              onChange={(e) => setUseAI(e.target.checked)}
-              className="rounded border-gray-300 text-orange focus:ring-orange"
-            />
-            Use AI-generated email
-          </label>
           {failedCount > 0 && (
             <button onClick={handleRetry} disabled={sending} className="btn-secondary text-sm py-2 w-full sm:w-auto">
               <RefreshCw size={16} /> Retry Failed ({failedCount})
@@ -184,7 +174,34 @@ export default function SendCertificates() {
         </div>
       ) : (
         <div className="card overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="md:hidden divide-y divide-gray-100">
+            {certificates.map((cert) => (
+              <div key={cert._id} className="p-4 space-y-2">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-medium text-dark break-words">{cert.studentName}</p>
+                    <p className="text-sm text-gray-500 break-all">{cert.studentEmail}</p>
+                  </div>
+                  <span className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium ${STATUS_STYLES[cert.emailStatus]}`}>
+                    {cert.emailStatus === 'sent' && <CheckCircle size={12} />}
+                    {cert.emailStatus === 'failed' && <XCircle size={12} />}
+                    {cert.emailStatus === 'sending' && <Loader2 size={12} className="animate-spin" />}
+                    {cert.emailStatus}
+                  </span>
+                </div>
+                <a
+                  href={getCertificateUrl(cert)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-block text-orange text-sm font-medium break-all"
+                >
+                  {cert.fileName}
+                </a>
+                {cert.emailError && <p className="text-xs text-red-400 break-words">{cert.emailError}</p>}
+              </div>
+            ))}
+          </div>
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-sm min-w-[640px]">
               <thead>
                 <tr className="bg-gray-50 border-b border-gray-100">
@@ -201,7 +218,7 @@ export default function SendCertificates() {
                     <td className="py-4 px-4 text-gray-600">{cert.studentEmail}</td>
                     <td className="py-4 px-4">
                       <a
-                        href={getFileUrl(cert.cloudinaryUrl || cert.filePath)}
+                        href={getCertificateUrl(cert)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-orange hover:underline text-xs"
