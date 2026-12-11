@@ -1,5 +1,5 @@
+import sgMail from '@sendgrid/mail';
 import nodemailer from 'nodemailer';
-import { Resend } from 'resend';
 import fs from 'fs/promises';
 import { downloadCertificatePDF } from './cloudinaryService.js';
 import { generateCertificatePDF } from './pdfService.js';
@@ -7,20 +7,23 @@ import { CREATOR_NAME, APP_NAME } from '../utils/constants.js';
 
 // ─── Provider detection ───────────────────────────────────────────────────────
 
-const resendApiKey = () => (process.env.RESEND_API_KEY || '').trim();
-const gmailUser    = () => (process.env.GMAIL_USER || '').trim();
-const gmailPassword = () => (process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '');
+const sendgridApiKey  = () => (process.env.SENDGRID_API_KEY || '').trim();
+const sendgridFrom    = () => (process.env.SENDGRID_FROM_EMAIL || '').trim();
+const gmailUser       = () => (process.env.GMAIL_USER || '').trim();
+const gmailPassword   = () => (process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '');
 
-const useResend = () => Boolean(resendApiKey());
+const useSendGrid = () => Boolean(sendgridApiKey() && sendgridFrom());
 
 export const logEmailConfig = () => {
-  if (useResend()) {
-    console.log(`[Email] ✅ Provider: Resend (API key set, length: ${resendApiKey().length})`);
+  if (sendgridApiKey() && sendgridFrom()) {
+    console.log(`[Email] ✅ Provider: SendGrid — from: ${sendgridFrom()}`);
+  } else if (sendgridApiKey() && !sendgridFrom()) {
+    console.warn('[Email] ⚠️  SENDGRID_API_KEY is set but SENDGRID_FROM_EMAIL is missing — email will fail');
   } else if (gmailUser() && gmailPassword()) {
-    console.log(`[Email] ✅ Provider: Gmail SMTP — ${gmailUser()} (password length: ${gmailPassword().length})`);
-    console.warn('[Email] ⚠️  Gmail SMTP may be blocked on Render free tier. Set RESEND_API_KEY to avoid timeouts.');
+    console.log(`[Email] ✅ Provider: Gmail SMTP — ${gmailUser()}`);
+    console.warn('[Email] ⚠️  Gmail SMTP may be blocked on Render free tier. Set SENDGRID_API_KEY + SENDGRID_FROM_EMAIL to fix.');
   } else {
-    console.warn('[Email] ⚠️  No email provider configured. Set RESEND_API_KEY (recommended) or GMAIL_USER + GMAIL_APP_PASSWORD.');
+    console.warn('[Email] ⚠️  No email provider configured. Set SENDGRID_API_KEY and SENDGRID_FROM_EMAIL.');
   }
 };
 
@@ -30,37 +33,29 @@ const asBuffer = (value) => {
   if (!value) return null;
   if (Buffer.isBuffer(value)) return value.length ? value : null;
   if (value.buffer) {
-    const buffer = Buffer.from(value.buffer);
-    return buffer.length ? buffer : null;
+    const buf = Buffer.from(value.buffer);
+    return buf.length ? buf : null;
   }
   return null;
 };
 
 const loadPdfBuffer = async ({ pdfBuffer, localFilePath, cloudinaryUrl, filePath, fileName, design, studentName }) => {
-  // 1. MongoDB stored buffer (fastest, works on any host)
+  // 1. MongoDB stored buffer — fastest, works on any host
   const stored = asBuffer(pdfBuffer);
   if (stored) return stored;
 
-  // 2. Local filesystem (only works if the file still exists on this machine)
+  // 2. Local filesystem — only works if file still exists (not on Render's ephemeral FS)
   if (localFilePath) {
-    try {
-      return await fs.readFile(localFilePath);
-    } catch {
-      // ephemeral filesystem — expected on Render
-    }
+    try { return await fs.readFile(localFilePath); } catch { /* expected on Render */ }
   }
 
-  // 3. Cloudinary / remote URL (skip internal /api/ paths)
+  // 3. Cloudinary / remote URL — skip internal /api/ paths
   const url = [cloudinaryUrl, filePath].find((v) => v && !String(v).includes('/api/'));
   if (url) {
-    try {
-      return await downloadCertificatePDF(url);
-    } catch {
-      // fall through to regeneration
-    }
+    try { return await downloadCertificatePDF(url); } catch { /* fall through */ }
   }
 
-  // 4. Regenerate from design
+  // 4. Regenerate from design using Puppeteer
   if (design && studentName) {
     const { pdfBuffer: rebuilt } = await generateCertificatePDF(design, studentName, fileName || 'Certificate.pdf');
     return rebuilt;
@@ -84,40 +79,37 @@ ${CREATOR_NAME}
 ${APP_NAME}`,
 });
 
-// ─── Resend sender ────────────────────────────────────────────────────────────
+// ─── SendGrid sender ──────────────────────────────────────────────────────────
 
-const sendViaResend = async ({ to, subject, text, fileName, fileBuffer }) => {
-  const resend = new Resend(resendApiKey());
+const sendViaSendGrid = async ({ to, subject, text, fileName, fileBuffer }) => {
+  sgMail.setApiKey(sendgridApiKey());
 
-  // Resend requires a verified sender domain.
-  // "onboarding@resend.dev" works for testing on the free plan.
-  // Once you verify your own domain in the Resend dashboard, change this to
-  // something like: `"CertiFlow AI" <noreply@yourdomain.com>`
-  const from = process.env.RESEND_FROM_EMAIL || 'CertiFlow AI <onboarding@resend.dev>';
-
-  console.log(`[Email] Resend: sending to ${to} from ${from}`);
-
-  const result = await resend.emails.send({
-    from,
+  const message = {
     to,
+    from: sendgridFrom(),   // must be a verified sender in SendGrid dashboard
     subject,
     text,
     attachments: [
       {
+        content: fileBuffer.toString('base64'),
         filename: fileName || 'Certificate.pdf',
-        content: fileBuffer,  // Buffer is accepted by Resend SDK
+        type: 'application/pdf',
+        disposition: 'attachment',
       },
     ],
-  });
+  };
 
-  if (result.error) {
-    throw new Error(`Resend error: ${result.error.message || JSON.stringify(result.error)}`);
+  console.log(`[Email] SendGrid: sending to ${to}`);
+  const [response] = await sgMail.send(message);
+
+  if (response.statusCode >= 400) {
+    throw new Error(`SendGrid returned status ${response.statusCode}`);
   }
 
-  console.log(`[Email] Resend: delivered (id: ${result.data?.id}) → ${to}`);
+  console.log(`[Email] SendGrid: delivered (status ${response.statusCode}) → ${to}`);
 };
 
-// ─── Gmail SMTP sender (fallback) ────────────────────────────────────────────
+// ─── Gmail SMTP sender (fallback when SendGrid not configured) ────────────────
 
 let cachedTransporter = null;
 
@@ -137,56 +129,46 @@ const createTransport = (port, secure) =>
 const getTransporter = () => {
   if (cachedTransporter) return cachedTransporter;
   if (!gmailUser() || !gmailPassword()) {
-    throw new Error('Gmail is not configured. Set GMAIL_USER and GMAIL_APP_PASSWORD in .env');
+    throw new Error('No email provider configured. Set SENDGRID_API_KEY + SENDGRID_FROM_EMAIL in Render environment variables.');
   }
   cachedTransporter = createTransport(587, false);
   return cachedTransporter;
 };
 
 const sendViaGmail = async ({ to, subject, text, fileName, fileBuffer }) => {
-  // Attempt 1: port 587 STARTTLS
+  const mailOptions = {
+    from: `"${APP_NAME}" <${gmailUser()}>`,
+    to,
+    subject,
+    text,
+    attachments: [{ filename: fileName || 'Certificate.pdf', content: fileBuffer, contentType: 'application/pdf' }],
+  };
+
   try {
     console.log(`[Email] Gmail SMTP port 587 → ${to}`);
-    await getTransporter().sendMail({
-      from: `"${APP_NAME}" <${gmailUser()}>`,
-      to,
-      subject,
-      text,
-      attachments: [{ filename: fileName || 'Certificate.pdf', content: fileBuffer, contentType: 'application/pdf' }],
-    });
+    await getTransporter().sendMail(mailOptions);
     console.log(`[Email] Sent via port 587 → ${to}`);
     return;
   } catch (err587) {
     const authFailed = err587?.code === 'EAUTH' || /invalid login|username and password|authentication/i.test(err587?.message || '');
     if (authFailed) {
-      throw new Error(
-        `Gmail authentication failed. Use a Gmail App Password (not your regular password). ` +
-        `Get one at myaccount.google.com/apppasswords. Original: ${err587.message}`
-      );
+      throw new Error(`Gmail authentication failed. Use an App Password from myaccount.google.com/apppasswords. Error: ${err587.message}`);
     }
-    console.warn(`[Email] Port 587 failed (${err587.code || err587.message}). Trying port 465...`);
     const isTimeout = err587?.code === 'ETIMEDOUT' || err587?.code === 'ESOCKET' || /timeout/i.test(err587?.message || '');
     if (!isTimeout) throw err587;
+    console.warn(`[Email] Port 587 timed out. Trying port 465...`);
   }
 
-  // Attempt 2: port 465 SSL
   cachedTransporter = null;
   const fallback = createTransport(465, true);
   try {
     console.log(`[Email] Gmail SMTP port 465 → ${to}`);
-    await fallback.sendMail({
-      from: `"${APP_NAME}" <${gmailUser()}>`,
-      to,
-      subject,
-      text,
-      attachments: [{ filename: fileName || 'Certificate.pdf', content: fileBuffer, contentType: 'application/pdf' }],
-    });
+    await fallback.sendMail(mailOptions);
     console.log(`[Email] Sent via port 465 → ${to}`);
   } catch (err465) {
-    console.error(`[Email] Port 465 also failed (${err465.code || err465.message})`);
     throw new Error(
-      `Email delivery failed on both SMTP port 587 and 465 — Render free tier blocks outbound SMTP. ` +
-      `Set RESEND_API_KEY to fix this. Error: ${err465.message}`
+      `Gmail SMTP failed on both ports — Render free tier blocks outbound SMTP. ` +
+      `Set SENDGRID_API_KEY + SENDGRID_FROM_EMAIL to fix this. Error: ${err465.message}`
     );
   } finally {
     fallback.close();
@@ -211,6 +193,7 @@ export const sendCertificateEmail = async ({
   if (!studentEmail) throw new Error('Student email is missing');
 
   const content = emailContent({ studentName, eventName, organization, certificateTitle });
+
   const fileBuffer = await loadPdfBuffer({
     pdfBuffer,
     localFilePath,
@@ -225,16 +208,10 @@ export const sendCertificateEmail = async ({
     throw new Error('Certificate PDF could not be loaded for email attachment');
   }
 
-  const payload = {
-    to: studentEmail,
-    subject: content.subject,
-    text: content.body,
-    fileName,
-    fileBuffer,
-  };
+  const payload = { to: studentEmail, subject: content.subject, text: content.body, fileName, fileBuffer };
 
-  if (useResend()) {
-    await sendViaResend(payload);
+  if (useSendGrid()) {
+    await sendViaSendGrid(payload);
   } else {
     await sendViaGmail(payload);
   }
