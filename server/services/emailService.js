@@ -36,6 +36,20 @@ const getTransporter = () => {
   return cachedTransporter;
 };
 
+export const logEmailConfig = () => {
+  const user = gmailUser();
+  const pass = gmailPassword();
+  if (!user && !pass) {
+    console.warn('[Email] ⚠️  GMAIL_USER and GMAIL_APP_PASSWORD are not set — email sending will fail');
+  } else if (!user) {
+    console.warn('[Email] ⚠️  GMAIL_USER is not set');
+  } else if (!pass) {
+    console.warn('[Email] ⚠️  GMAIL_APP_PASSWORD is not set');
+  } else {
+    console.log(`[Email] ✅ Gmail configured: ${user} (password length: ${pass.length})`);
+  }
+};
+
 const asBuffer = (value) => {
   if (!value) return null;
   if (Buffer.isBuffer(value)) return value.length ? value : null;
@@ -89,18 +103,43 @@ const loadPdfBuffer = async ({ pdfBuffer, localFilePath, cloudinaryUrl, filePath
 };
 
 const sendWithFallback = async (message) => {
+  // Attempt 1: port 587 STARTTLS (IPv4)
   try {
+    console.log(`[Email] Attempting SMTP port 587 → ${message.to}`);
     await getTransporter().sendMail(message);
+    console.log(`[Email] Sent via port 587 → ${message.to}`);
+    return;
   } catch (error) {
+    console.warn(`[Email] Port 587 failed (${error.code || error.message}). Trying port 465...`);
     const timedOut = error?.code === 'ETIMEDOUT' || error?.code === 'ESOCKET' || /timeout/i.test(error?.message || '');
-    if (!timedOut) throw error;
-    cachedTransporter = null;
-    const fallback = createTransport(465, true);
-    try {
-      await fallback.sendMail(message);
-    } finally {
-      fallback.close();
+    const authFailed = error?.code === 'EAUTH' || /invalid login|username and password|authentication/i.test(error?.message || '');
+    // Auth errors won't be fixed by switching ports — rethrow immediately with a clear message
+    if (authFailed) {
+      throw new Error(
+        `Gmail authentication failed. Check GMAIL_USER and GMAIL_APP_PASSWORD in Render environment variables. ` +
+        `Make sure you are using a Gmail App Password (not your regular password). ` +
+        `Original error: ${error.message}`
+      );
     }
+    if (!timedOut) throw error;
+  }
+
+  // Attempt 2: port 465 SSL (IPv4)
+  cachedTransporter = null;
+  const fallback = createTransport(465, true);
+  try {
+    console.log(`[Email] Attempting SMTP port 465 → ${message.to}`);
+    await fallback.sendMail(message);
+    console.log(`[Email] Sent via port 465 → ${message.to}`);
+  } catch (error465) {
+    console.error(`[Email] Port 465 also failed (${error465.code || error465.message})`);
+    throw new Error(
+      `Email delivery failed on both port 587 and 465. ` +
+      `This may mean Render is blocking outbound SMTP or Gmail credentials are wrong. ` +
+      `Error: ${error465.message}`
+    );
+  } finally {
+    fallback.close();
   }
 };
 

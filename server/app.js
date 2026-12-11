@@ -10,7 +10,8 @@ import aiRoutes from './routes/aiRoutes.js';
 import studentRoutes from './routes/studentRoutes.js';
 import generateRoutes from './routes/generateRoutes.js';
 import emailRoutes from './routes/emailRoutes.js';
-import { serveCertificatePdf, serveGeneratedCertificateById } from './controllers/generateController.js';
+import { serveCertificatePdf } from './controllers/generateController.js';
+import { logEmailConfig } from './services/emailService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -50,7 +51,6 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
 app.get('/uploads/certificates/:userId/:batchId/:fileName', serveCertificatePdf);
-app.get('/api/generated-certificates/:id/pdf', serveGeneratedCertificateById);
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 app.get('/api/health', (_req, res) => {
@@ -85,23 +85,28 @@ app.use((err, _req, res, _next) => {
 });
 
 const startServer = async () => {
+  // Start HTTP server first so Render's port scanner detects the open port
+  const server = app.listen(PORT, '0.0.0.0', () => {
+    console.log(`CertiFlow AI server running on port ${PORT}`);
+    logEmailConfig(); // Log email config status at startup
+  });
+
+  server.on('error', (error) => {
+    if (error.code === 'EADDRINUSE') {
+      console.error(`Port ${PORT} is already in use. Stop the other process or change PORT in .env`);
+      console.error(`Windows fix: netstat -ano | findstr :${PORT}  then  taskkill /PID <pid> /F`);
+    } else {
+      console.error('Failed to start server:', error.message);
+    }
+    process.exit(1);
+  });
+
+  // Connect to MongoDB after server is listening
   try {
     await connectDB();
-    const server = app.listen(PORT, '0.0.0.0', () => {
-      console.log(`CertiFlow AI server running on port ${PORT}`);
-    });
-    server.on('error', (error) => {
-      if (error.code === 'EADDRINUSE') {
-        console.error(`Port ${PORT} is already in use. Stop the other process or change PORT in .env`);
-        console.error(`Windows fix: netstat -ano | findstr :${PORT}  then  taskkill /PID <pid> /F`);
-      } else {
-        console.error('Failed to start server:', error.message);
-      }
-      process.exit(1);
-    });
   } catch (error) {
-    console.error('Failed to start server:', error.message);
-    process.exit(1);
+    console.error('MongoDB startup error:', error.message);
+    // Server stays up — requests will fail gracefully until DB connects
   }
 };
 
