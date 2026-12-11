@@ -81,14 +81,20 @@ ${APP_NAME}`,
 
 // ─── SendGrid sender ──────────────────────────────────────────────────────────
 
-const sendViaSendGrid = async ({ to, subject, text, fileName, fileBuffer }) => {
+const sendViaSendGrid = async ({ to, subject, text, fileName, fileBuffer, studentName }) => {
   sgMail.setApiKey(sendgridApiKey());
+
+  const fromEmail = sendgridFrom();
+  const fromName  = APP_NAME;
 
   const message = {
     to,
-    from: sendgridFrom(),   // must be a verified sender in SendGrid dashboard
+    from: { email: fromEmail, name: fromName },
+    replyTo: { email: fromEmail, name: fromName },
     subject,
+    // Plain text + HTML both provided — improves spam score
     text,
+    html: `<pre style="font-family:sans-serif;font-size:15px;line-height:1.6;white-space:pre-wrap">${text}</pre>`,
     attachments: [
       {
         content: fileBuffer.toString('base64'),
@@ -97,6 +103,14 @@ const sendViaSendGrid = async ({ to, subject, text, fileName, fileBuffer }) => {
         disposition: 'attachment',
       },
     ],
+    // Mail helper settings that improve deliverability
+    mailSettings: {
+      bypassSpamManagement: { enable: false },
+    },
+    trackingSettings: {
+      clickTracking:  { enable: false },
+      openTracking:   { enable: false },
+    },
   };
 
   console.log(`[Email] SendGrid: sending to ${to}`);
@@ -208,7 +222,7 @@ export const sendCertificateEmail = async ({
     throw new Error('Certificate PDF could not be loaded for email attachment');
   }
 
-  const payload = { to: studentEmail, subject: content.subject, text: content.body, fileName, fileBuffer };
+  const payload = { to: studentEmail, subject: content.subject, text: content.body, fileName, fileBuffer, studentName };
 
   if (useSendGrid()) {
     await sendViaSendGrid(payload);
